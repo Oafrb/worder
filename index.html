@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
 <title>Word Order</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,24 +19,40 @@
     --shade: rgba(255,255,255,0.22);   /* faint light-grey pixel shadow */
     --notch: 6px;            /* corner notch size for stepped pixel edges */
   }
-  * { box-sizing: border-box; }
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
   html, body {
     image-rendering: pixelated;
+    height: 100%;
+    overscroll-behavior: none;
+  }
+  html {
+    touch-action: manipulation;
   }
   body {
     position: relative;
     margin: 0;
     min-height: 100vh;
+    min-height: 100dvh;
     background: var(--bg);
     color: var(--fg);
     font-family: 'Press Start 2P', monospace;
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: calc(var(--px) * 2) var(--px) calc(var(--px) * 3);
+    padding: calc(var(--px) * 2) var(--px)
+             calc(var(--px) * 2 + env(safe-area-inset-bottom));
+    padding-left: calc(var(--px) + env(safe-area-inset-left));
+    padding-right: calc(var(--px) + env(safe-area-inset-right));
     -webkit-font-smoothing: none;
     font-smooth: never;
     overflow-x: hidden;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
   }
 
   /* faint scanline texture for extra 1-bit CRT soul */
@@ -205,6 +225,7 @@
     font-family: 'Press Start 2P', monospace;
     font-size: 0.6em;
     cursor: pointer;
+    touch-action: manipulation;
     clip-path: polygon(
       4px 0, calc(100% - 4px) 0,
       100% 4px, 100% calc(100% - 4px),
@@ -239,10 +260,13 @@
     font-size: 0.65em;
     padding: 12px 0;
     flex: 1;
+    min-width: 0;
     max-width: 46px;
     text-align: center;
     cursor: pointer;
     user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
     text-transform: uppercase;
     transition: transform 0.05s;
   }
@@ -261,6 +285,42 @@
   .key.backspace.pressed, .key.enter.pressed {
     background: var(--bg);
     color: var(--fg);
+  }
+
+  /* tighten everything up on phone-width screens so the whole game
+     fits without scrolling, keyboard included */
+  @media (max-width: 480px) {
+    :root { --px: 8px; }
+    body {
+      padding-top: calc(var(--px) * 1.5);
+      padding-bottom: calc(var(--px) * 1.5 + env(safe-area-inset-bottom));
+    }
+    h1 { font-size: 0.95em; margin-bottom: var(--px); }
+    h1::after { margin-top: 6px; letter-spacing: 4px; }
+    .scoreboard { font-size: 0.5em; gap: 6px; margin-bottom: var(--px); }
+    .scoreboard .stat { padding: 4px 6px; }
+    .order-ticket {
+      padding: calc(var(--px) * 1.1) calc(var(--px) * 0.75);
+      margin-bottom: var(--px);
+    }
+    .order-ticket .prompt { font-size: 0.58em; line-height: 1.9; }
+    .timer-bar { margin-bottom: var(--px); height: calc(var(--px) * 1.4); }
+    .timer-square { width: calc(var(--px) * 1.1); }
+    .current-word { font-size: 0.95em; margin-bottom: 6px; }
+    .feedback { font-size: 0.52em; margin-bottom: var(--px); }
+    .action-row { margin-bottom: calc(var(--px) * 1.25); gap: 8px; }
+    .action-row button { padding: 10px 16px; font-size: 0.52em; }
+    .keyboard { gap: 6px; }
+    .kb-row { gap: 4px; }
+    .key { font-size: 0.55em; padding: 10px 0; max-width: 40px; }
+  }
+
+  /* very short viewports (iPhone SE landscape-ish heights, small phones) */
+  @media (max-height: 700px) {
+    h1::after { display: none; }
+    .scoreboard { margin-bottom: 6px; }
+    .order-ticket { margin-bottom: 8px; }
+    .timer-bar { margin-bottom: 8px; }
   }
 </style>
 </head>
