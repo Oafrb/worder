@@ -234,17 +234,22 @@
   }
 
   .keyboard {
+    --key-size: 46px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     width: 100%;
     max-width: 620px;
   }
   .kb-row {
     display: flex;
     justify-content: center;
-    gap: 6px;
+    gap: 8px;
   }
+  /* each row centers independently and keys are a fixed size rather
+     than stretching to fill the row, so a row with fewer keys (the
+     bottom letter row, and the GO/backspace row) is narrower than the
+     top row - the classic tapered/"funnel" mobile-keyboard shape */
   .key {
     background: var(--bg);
     border: 2px solid var(--fg);
@@ -253,9 +258,8 @@
     font-family: 'Press Start 2P', monospace;
     font-size: 0.65em;
     padding: 12px 0;
-    flex: 1;
-    min-width: 0;
-    max-width: 46px;
+    flex: 0 0 var(--key-size);
+    width: var(--key-size);
     text-align: center;
     cursor: pointer;
     user-select: none;
@@ -306,18 +310,20 @@
     .feedback { font-size: 0.52em; margin-bottom: var(--px); }
 
     /* push the keyboard down to sit naturally at the bottom of the
-       screen, and make it noticeably taller/easier to tap */
+       screen, make it noticeably taller/easier to tap, with bigger
+       gaps between keys; key size scales with viewport width so the
+       funnel shape (fewer keys = narrower row) holds at any size */
     .keyboard {
+      --key-size: clamp(26px, 7.8vw, 42px);
       margin-top: auto;
-      gap: 8px;
+      gap: 10px;
       max-width: 100%;
       padding-bottom: calc(var(--px) + env(safe-area-inset-bottom));
     }
-    .kb-row { gap: 5px; }
+    .kb-row { gap: 7px; }
     .key {
       font-size: 0.6em;
       padding: 20px 0;
-      max-width: 42px;
     }
   }
 
