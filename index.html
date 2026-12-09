@@ -269,14 +269,19 @@
     -webkit-user-select: none;
     touch-action: manipulation;
     text-transform: uppercase;
-    transition: transform 0.05s;
+    /* snappy grow-in, slightly slower settle back down so the press
+       still reads clearly even on a very quick tap */
+    transition: transform 0.04s ease-out, background 0.04s ease-out;
+    position: relative;
+    z-index: 1;
   }
   .key:active,
   .key.pressed {
-    box-shadow: none;
-    transform: translate(3px, 3px);
+    transform: scale(1.22);
     background: var(--fg);
     color: var(--bg);
+    z-index: 3;
+    transition: transform 0.03s ease-out, background 0.03s ease-out;
   }
   .key.backspace, .key.enter {
     background: var(--fg);
@@ -386,42 +391,40 @@
     keyboardEl.appendChild(rowEl);
   });
 
+  // keep the highlight on a bit after release so even a very quick
+  // tap still reads clearly; re-pressing restarts the timer rather
+  // than stacking several pending removals
+  const PRESS_HOLD_MS = 220;
+
   function flashKey(keyEl) {
     if (!keyEl) return;
     keyEl.classList.add('pressed');
-    setTimeout(() => keyEl.classList.remove('pressed'), 100);
+    clearTimeout(keyEl._pressTimeout);
+    keyEl._pressTimeout = setTimeout(() => keyEl.classList.remove('pressed'), PRESS_HOLD_MS);
   }
 
-  keyboardEl.addEventListener('click', (e) => {
-    const target = e.target.closest('.key');
-    if (!target) return;
-    if (target.dataset.action === 'enter') submit();
-    else if (target.dataset.action === 'backspace') backspace();
-    else if (target.dataset.key) addLetter(target.dataset.key);
-  });
-
-  // touch feedback: highlight the key the same way a physical keypress
-  // does, plus a short haptic buzz where the device supports it
   function hapticTap() {
     if (navigator.vibrate) {
       try { navigator.vibrate(8); } catch (e) { /* ignore */ }
     }
   }
 
-  keyboardEl.addEventListener('touchstart', (e) => {
-    const target = e.target.closest('.key');
-    if (!target) return;
-    target.classList.add('pressed');
-    hapticTap();
-  }, { passive: true });
-
-  function clearTouchPress(e) {
-    const target = e.target.closest('.key');
-    if (!target) return;
-    target.classList.remove('pressed');
+  function runKeyAction(target) {
+    if (target.dataset.action === 'enter') submit();
+    else if (target.dataset.action === 'backspace') backspace();
+    else if (target.dataset.key) addLetter(target.dataset.key);
   }
-  keyboardEl.addEventListener('touchend', clearTouchPress, { passive: true });
-  keyboardEl.addEventListener('touchcancel', clearTouchPress, { passive: true });
+
+  // a single Pointer Events listener covers mouse, touch and pen alike,
+  // firing the action immediately on press (not on release/click) so
+  // the keyboard feels as fast and responsive as a native one
+  keyboardEl.addEventListener('pointerdown', (e) => {
+    const target = e.target.closest('.key');
+    if (!target) return;
+    flashKey(target);
+    hapticTap();
+    runKeyAction(target);
+  });
 
   const inputDisplay = document.getElementById('inputDisplay');
   const promptText = document.getElementById('promptText');
