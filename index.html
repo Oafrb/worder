@@ -263,7 +263,7 @@
     color: var(--fg);
     font-family: 'Press Start 2P', monospace;
     font-size: 0.65em;
-    padding: 12px 0;
+    padding: 8px 0;
     flex: 0 0 var(--key-size);
     width: var(--key-size);
     text-align: center;
@@ -272,6 +272,10 @@
     -webkit-user-select: none;
     touch-action: manipulation;
     text-transform: uppercase;
+    /* a hard-edged (no blur) grey line just inside the white border -
+       a flat, pixelated indent instead of a soft drop shadow, giving
+       the key a slight top-down "pressed into the panel" depth */
+    box-shadow: inset 0 0 0 2px rgba(150, 150, 150, 0.55);
     /* the key's own hit-box never resizes and is never disabled, so
        typing fast - including the same key twice in a row - never
        drops a tap; color flips instantly for feedback */
@@ -363,7 +367,7 @@
     .kb-row { gap: 7px; }
     .key {
       font-size: 0.6em;
-      padding: 20px 0;
+      padding: 15px 0;
     }
   }
 
