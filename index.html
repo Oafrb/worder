@@ -277,10 +277,16 @@
   }
   .key:active,
   .key.pressed {
-    transform: scale(1.22);
+    transform: scale(1.15);
     background: var(--fg);
     color: var(--bg);
     z-index: 3;
+    /* the growing key can visually spill into a neighbour's hit area;
+       since its action already fired on pointerdown, it doesn't need
+       to catch any more pointer events itself - this lets a fast
+       second tap on the key next to it land correctly instead of
+       being swallowed by the still-shrinking previous key */
+    pointer-events: none;
     transition: transform 0.03s ease-out, background 0.03s ease-out;
   }
   .key.backspace, .key.enter {
@@ -394,7 +400,7 @@
   // keep the highlight on a bit after release so even a very quick
   // tap still reads clearly; re-pressing restarts the timer rather
   // than stacking several pending removals
-  const PRESS_HOLD_MS = 220;
+  const PRESS_HOLD_MS = 160;
 
   function flashKey(keyEl) {
     if (!keyEl) return;
