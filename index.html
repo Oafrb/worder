@@ -254,20 +254,23 @@
     100% { transform: translate(var(--dx), 80px) rotate(var(--rot)); opacity: 0; }
   }
 
-  /* a rejected word: no message, the letters just quietly fade away
-     with a faint dark red tint - the order is lost, no retry */
-  .current-word.fail-fade {
-    text-shadow:
-      0 0 10px rgba(150, 0, 0, 0.3),
-      0 0 2px rgba(150, 0, 0, 0.35);
-  }
-  .current-word.fail-fade .word-letter {
-    animation: letter-fade-out 0.55s ease-out both;
+  /* a rejected word: no message - it splits apart down the middle,
+     each half drifting outward as every letter reddens and fades;
+     the order is lost, no retry */
+  .current-word.fail-fade .word-letter.half-left {
+    --dir: -1;
+    animation: letter-split-fade 0.7s ease-in both;
     animation-delay: var(--delay);
   }
-  @keyframes letter-fade-out {
-    0%   { transform: translateY(0); opacity: 1; }
-    100% { transform: translateY(14px); opacity: 0; }
+  .current-word.fail-fade .word-letter.half-right {
+    --dir: 1;
+    animation: letter-split-fade 0.7s ease-in both;
+    animation-delay: var(--delay);
+  }
+  @keyframes letter-split-fade {
+    0%   { transform: translate(0, 0); opacity: 1; color: var(--fg); }
+    55%  { color: #a30000; }
+    100% { transform: translate(calc(var(--dir) * 32px), 10px); opacity: 0; color: #5a0000; }
   }
 
   .feedback {
@@ -816,20 +819,10 @@
     inputDisplay.textContent = currentWord.length ? currentWord : "\u00A0";
   }
 
-  function isRealWordShape(word) {
-    // simple sanity check: at least 2 letters, only letters
-    return /^[a-z]{2,}$/.test(word);
-  }
-
   function submit() {
     if (locked) return;
     const word = currentWord.toLowerCase();
-
-    if (!isRealWordShape(word)) {
-      feedback.textContent = "TYPE AT LEAST 2 LETTERS!";
-      feedback.className = "feedback";
-      return;
-    }
+    if (!word.length) return; // nothing typed yet, don't count it as a try
 
     const hasAll = requiredLetters.every(l => word.includes(l));
     if (hasAll) {
@@ -876,19 +869,20 @@
     feedback.textContent = " ";
     feedback.className = "feedback";
     animateFailWord(word);
-    setTimeout(newOrder, 950);
+    setTimeout(newOrder, 2000);
   }
 
-  // no message, no second chance: the letters just quietly fade away
-  // with a faint red tint and the order moves straight to the next one
+  // no message, no second chance: the word splits down the middle, each
+  // half drifting its own way while every letter reddens as it fades out
   function animateFailWord(word) {
     inputDisplay.className = "current-word";
     inputDisplay.innerHTML = "";
     const letters = (word || "").toUpperCase().split("");
     if (!letters.length) return;
+    const mid = Math.ceil(letters.length / 2);
     letters.forEach((ch, i) => {
       const span = document.createElement('span');
-      span.className = 'word-letter';
+      span.className = 'word-letter ' + (i < mid ? 'half-left' : 'half-right');
       span.textContent = ch;
       span.style.setProperty('--delay', (i * 30) + 'ms');
       inputDisplay.appendChild(span);
