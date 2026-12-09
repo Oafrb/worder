@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Word Order</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --px: 10px;              /* base pixel unit */
+    --bg: #000000;
+    --fg: #ffffff;
+    --shade: rgba(255,255,255,0.22);   /* faint light-grey pixel shadow */
+    --notch: 6px;            /* corner notch size for stepped pixel edges */
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    image-rendering: pixelated;
+  }
+  body {
+    position: relative;
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: 'Press Start 2P', monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: calc(var(--px) * 2) var(--px) calc(var(--px) * 3);
+    -webkit-font-smoothing: none;
+    font-smooth: never;
+    overflow-x: hidden;
+  }
+
+  /* faint scanline texture for extra 1-bit CRT soul */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(255,255,255,0.035) 0px,
+      rgba(255,255,255,0.035) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    z-index: 1;
+  }
+
+  /* generic chunky pixel border with stepped (notched) corners and
+     a faint grey offset shadow instead of a solid block */
+  .pixel-box {
+    background: var(--bg);
+    border: calc(var(--px) * 0.8) solid var(--fg);
+    box-shadow: var(--px) var(--px) 0 0 var(--shade);
+    border-radius: 0;
+    clip-path: polygon(
+      var(--notch) 0, calc(100% - var(--notch)) 0,
+      100% var(--notch), 100% calc(100% - var(--notch)),
+      calc(100% - var(--notch)) 100%, var(--notch) 100%,
+      0 calc(100% - var(--notch)), 0 var(--notch)
+    );
+  }
+
+  h1 {
+    position: relative;
+    z-index: 2;
+    margin: 0 0 calc(var(--px) * 1.5);
+    font-size: 1.1em;
+    line-height: 1.6;
+    text-align: center;
+    letter-spacing: 1px;
+  }
+  h1::after {
+    content: "■ ▪ ■ ▪ ■";
+    display: block;
+    margin-top: 10px;
+    font-size: 0.5em;
+    letter-spacing: 6px;
+    opacity: 0.6;
+  }
+  .subtitle {
+    margin-bottom: calc(var(--px) * 1.5);
+    font-size: 0.55em;
+    text-align: center;
+    max-width: 480px;
+    line-height: 1.8;
+  }
+
+  .scoreboard {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    gap: var(--px);
+    margin-bottom: calc(var(--px) * 1.5);
+    font-size: 0.6em;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .scoreboard .stat {
+    border: 2px solid var(--fg);
+    box-shadow: 4px 4px 0 0 var(--shade);
+    padding: 6px 10px;
+  }
+  .scoreboard span { font-weight: bold; }
+
+  .order-ticket {
+    position: relative;
+    z-index: 2;
+    padding: calc(var(--px) * 1.25) var(--px);
+    max-width: 480px;
+    width: 100%;
+    text-align: center;
+    margin-bottom: calc(var(--px) * 1.5);
+    margin-right: var(--px);
+  }
+  .order-ticket .label {
+    text-transform: uppercase;
+    font-size: 0.55em;
+    letter-spacing: 2px;
+    margin-bottom: calc(var(--px) * 0.75);
+  }
+  .order-ticket .prompt {
+    font-size: 0.65em;
+    line-height: 2.1;
+  }
+  .order-ticket .letters {
+    background: var(--fg);
+    color: var(--bg);
+    padding: 2px 6px;
+  }
+
+  .timer-bar {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 480px;
+    height: calc(var(--px) * 1.4);
+    background: var(--bg);
+    border: 2px solid var(--fg);
+    box-shadow: 4px 4px 0 0 var(--shade);
+    overflow: hidden;
+    margin-bottom: calc(var(--px) * 1.5);
+    margin-right: var(--px);
+    padding: 3px;
+    display: flex;
+    justify-content: flex-start;
+    gap: 2px;
+  }
+  .timer-square {
+    flex: 0 0 auto;
+    width: calc(var(--px) * 1.4);
+    height: 100%;
+    background: var(--fg);
+  }
+  .timer-square.off {
+    background: var(--bg);
+  }
+  .timer-square.danger {
+    animation: blink 0.35s steps(1) infinite;
+  }
+  @keyframes blink {
+    50% { background: var(--bg); }
+  }
+
+  .current-word {
+    position: relative;
+    z-index: 2;
+    min-height: calc(var(--px) * 1.8);
+    font-size: 1.1em;
+    text-align: center;
+    letter-spacing: 4px;
+    word-break: break-all;
+    margin-bottom: calc(var(--px) * 1.25);
+    max-width: 480px;
+  }
+
+  .feedback {
+    position: relative;
+    z-index: 2;
+    min-height: calc(var(--px) * 1.5);
+    font-weight: bold;
+    margin-bottom: calc(var(--px) * 1.5);
+    font-size: 0.6em;
+    text-align: center;
+    line-height: 1.8;
+    max-width: 480px;
+  }
+
+  .action-row {
+    display: flex;
+    gap: var(--px);
+    margin-bottom: calc(var(--px) * 2);
+  }
+  .action-row button {
+    padding: 12px 20px;
+    border: 2px solid var(--fg);
+    box-shadow: 4px 4px 0 0 var(--shade);
+    background: var(--bg);
+    color: var(--fg);
+    font-family: 'Press Start 2P', monospace;
+    font-size: 0.6em;
+    cursor: pointer;
+    clip-path: polygon(
+      4px 0, calc(100% - 4px) 0,
+      100% 4px, 100% calc(100% - 4px),
+      calc(100% - 4px) 100%, 4px 100%,
+      0 calc(100% - 4px), 0 4px
+    );
+  }
+  .action-row button:active {
+    box-shadow: none;
+    transform: translate(4px, 4px);
+  }
+  #submitBtn { background: var(--fg); color: var(--bg); }
+
+  .keyboard {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    max-width: 620px;
+  }
+  .kb-row {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+  }
+  .key {
+    background: var(--bg);
+    border: 2px solid var(--fg);
+    box-shadow: 3px 3px 0 0 var(--shade);
+    color: var(--fg);
+    font-family: 'Press Start 2P', monospace;
+    font-size: 0.65em;
+    padding: 12px 0;
+    flex: 1;
+    max-width: 46px;
+    text-align: center;
+    cursor: pointer;
+    user-select: none;
+    text-transform: uppercase;
+    transition: transform 0.05s;
+  }
+  .key:active,
+  .key.pressed {
+    box-shadow: none;
+    transform: translate(3px, 3px);
+    background: var(--fg);
+    color: var(--bg);
+  }
+  .key.backspace, .key.enter {
+    background: var(--fg);
+    color: var(--bg);
+  }
+  .key.backspace:active, .key.enter:active,
+  .key.backspace.pressed, .key.enter.pressed {
+    background: var(--bg);
+    color: var(--fg);
+  }
+</style>
+</head>
+<body>
+
+<h1>ORDER UP</h1>
+
+<div class="scoreboard">
+  <div class="stat">SCORE <span id="score">0</span></div>
+  <div class="stat">STREAK <span id="streak">0</span></div>
+  <div class="stat">MISS <span id="misses">0</span></div>
+</div>
+
+<div class="order-ticket pixel-box">
+  <div class="label">ORDER #<span id="orderNum">1</span></div>
+  <div class="prompt" id="promptText">LOADING ORDER...</div>
+</div>
+
+<div class="timer-bar" id="timerBar"></div>
+
+<div class="current-word" id="inputDisplay">&nbsp;</div>
+<div class="feedback" id="feedback">&nbsp;</div>
+
+<div class="action-row">
+  <button id="submitBtn">SERVE</button>
+  <button id="clearBtn">CLEAR</button>
+</div>
+
+<div class="keyboard" id="keyboard"></div>
+
+<script>
+(function() {
+  const rows = [
+    "q w e r t y u i o p".split(" "),
+    "a s d f g h j k l".split(" "),
+    ["ENTER","z","x","c","v","b","n","m","⌫"]
+  ];
+
+  const keyboardEl = document.getElementById('keyboard');
+  const keyElsByLetter = {};
+  let enterKeyEl = null;
+  let backspaceKeyEl = null;
+
+  rows.forEach(row => {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'kb-row';
+    row.forEach(k => {
+      const keyEl = document.createElement('div');
+      keyEl.textContent = k === "ENTER" ? "GO" : (k === "⌫" ? "<" : k);
+      keyEl.className = 'key';
+      if (k === "ENTER") { keyEl.classList.add('enter'); keyEl.dataset.action = 'enter'; enterKeyEl = keyEl; }
+      else if (k === "⌫") { keyEl.classList.add('backspace'); keyEl.dataset.action = 'backspace'; backspaceKeyEl = keyEl; }
+      else { keyEl.dataset.key = k; keyElsByLetter[k] = keyEl; }
+      rowEl.appendChild(keyEl);
+    });
+    keyboardEl.appendChild(rowEl);
+  });
+
+  function flashKey(keyEl) {
+    if (!keyEl) return;
+    keyEl.classList.add('pressed');
+    setTimeout(() => keyEl.classList.remove('pressed'), 100);
+  }
+
+  keyboardEl.addEventListener('click', (e) => {
+    const target = e.target.closest('.key');
+    if (!target) return;
+    if (target.dataset.action === 'enter') submit();
+    else if (target.dataset.action === 'backspace') backspace();
+    else if (target.dataset.key) addLetter(target.dataset.key);
+  });
+
+  const inputDisplay = document.getElementById('inputDisplay');
+  const promptText = document.getElementById('promptText');
+  const feedback = document.getElementById('feedback');
+  const scoreEl = document.getElementById('score');
+  const streakEl = document.getElementById('streak');
+  const missesEl = document.getElementById('misses');
+  const orderNumEl = document.getElementById('orderNum');
+  const timerBar = document.getElementById('timerBar');
+  const submitBtn = document.getElementById('submitBtn');
+  const clearBtn = document.getElementById('clearBtn');
+
+  const TOTAL_SQUARES = 20;
+  let timerSquares = [];
+
+  // built once: squares stay in the DOM at fixed size/position for the
+  // whole game, we just toggle them on/off as time passes
+  function buildTimerSquares() {
+    timerBar.innerHTML = "";
+    timerSquares = [];
+    for (let i = 0; i < TOTAL_SQUARES; i++) {
+      const sq = document.createElement('div');
+      sq.className = 'timer-square';
+      timerBar.appendChild(sq);
+      timerSquares.push(sq);
+    }
+  }
+  buildTimerSquares();
+
+  function resetTimerSquares() {
+    timerSquares.forEach(sq => sq.classList.remove('off', 'danger'));
+  }
+
+  const alphabet = "abcdefghijklmnopqrstuvwxyz".split("");
+
+  let currentWord = "";
+  let requiredLetters = [];
+  let score = 0, streak = 0, misses = 0, orderNum = 0;
+  let timeLeft = 0, maxTime = 0, timerInterval = null;
+  let locked = false;
+
+  function pickRequiredLetters() {
+    // pick 1 or 2 distinct letters, weighted toward common ones for fairness
+    const common = "aeioustrnlmdcpgbhfy".split("");
+    const count = Math.random() < 0.6 ? 2 : 1;
+    const chosen = [];
+    while (chosen.length < count) {
+      const letter = common[Math.floor(Math.random() * common.length)];
+      if (!chosen.includes(letter)) chosen.push(letter);
+    }
+    return chosen;
+  }
+
+  function newOrder() {
+    orderNum++;
+    orderNumEl.textContent = orderNum;
+    requiredLetters = pickRequiredLetters();
+    currentWord = "";
+    inputDisplay.textContent = "\u00A0";
+    feedback.textContent = "\u00A0";
+    feedback.className = "feedback";
+    locked = false;
+
+    if (requiredLetters.length === 1) {
+      promptText.innerHTML = `CUSTOMER WANTS A WORD WITH "<span class="letters">${requiredLetters[0].toUpperCase()}</span>"`;
+    } else {
+      promptText.innerHTML = `CUSTOMER WANTS A WORD WITH "<span class="letters">${requiredLetters[0].toUpperCase()}</span>" AND "<span class="letters">${requiredLetters[1].toUpperCase()}</span>"`;
+    }
+
+    maxTime = 12000 - Math.min(orderNum * 150, 5000); // gets faster, floors around 7s
+    timeLeft = maxTime;
+    clearInterval(timerInterval);
+    resetTimerSquares();
+    timerInterval = setInterval(tick, 100);
+  }
+
+  function tick() {
+    timeLeft -= 100;
+    const pct = Math.max(0, timeLeft / maxTime);
+    const squaresOn = Math.ceil(pct * TOTAL_SQUARES);
+
+    // turn squares off one at a time, right to left, as time runs out;
+    // squares never move or resize, the black background just shows through
+    for (let i = 0; i < TOTAL_SQUARES; i++) {
+      timerSquares[i].classList.toggle('off', i >= squaresOn);
+    }
+
+    const danger = squaresOn <= TOTAL_SQUARES * 0.25;
+    for (let i = 0; i < squaresOn; i++) {
+      timerSquares[i].classList.toggle('danger', danger);
+    }
+
+    if (timeLeft <= 0) {
+      clearInterval(timerInterval);
+      if (!locked) failOrder("TOO SLOW! ORDER SENT BACK.");
+    }
+  }
+
+  function addLetter(letter) {
+    if (locked) return;
+    if (currentWord.length >= 20) return;
+    currentWord += letter;
+    inputDisplay.textContent = currentWord;
+  }
+
+  function backspace() {
+    if (locked) return;
+    currentWord = currentWord.slice(0, -1);
+    inputDisplay.textContent = currentWord.length ? currentWord : "\u00A0";
+  }
+
+  function isRealWordShape(word) {
+    // simple sanity check: at least 2 letters, only letters
+    return /^[a-z]{2,}$/.test(word);
+  }
+
+  function submit() {
+    if (locked) return;
+    const word = currentWord.toLowerCase();
+
+    if (!isRealWordShape(word)) {
+      feedback.textContent = "TYPE AT LEAST 2 LETTERS!";
+      feedback.className = "feedback";
+      return;
+    }
+
+    const hasAll = requiredLetters.every(l => word.includes(l));
+    if (hasAll) {
+      successOrder();
+    } else {
+      failOrder(`"${word.toUpperCase()}" IS MISSING A LETTER.`);
+    }
+  }
+
+  function successOrder() {
+    locked = true;
+    clearInterval(timerInterval);
+    score += 10 + streak * 2;
+    streak++;
+    scoreEl.textContent = score;
+    streakEl.textContent = streak;
+    feedback.textContent = "SERVED! CUSTOMER IS HAPPY.";
+    feedback.className = "feedback";
+    setTimeout(newOrder, 1100);
+  }
+
+  function failOrder(msg) {
+    locked = true;
+    clearInterval(timerInterval);
+    streak = 0;
+    misses++;
+    streakEl.textContent = streak;
+    missesEl.textContent = misses;
+    feedback.textContent = "X " + msg;
+    feedback.className = "feedback";
+    setTimeout(newOrder, 1300);
+  }
+
+  submitBtn.addEventListener('click', submit);
+  clearBtn.addEventListener('click', () => {
+    if (locked) return;
+    currentWord = "";
+    inputDisplay.textContent = "\u00A0";
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (locked) return;
+    const key = e.key;
+    if (key === "Enter") { e.preventDefault(); flashKey(enterKeyEl); submit(); }
+    else if (key === "Backspace") { e.preventDefault(); flashKey(backspaceKeyEl); backspace(); }
+    else if (/^[a-zA-Z]$/.test(key)) {
+      const lower = key.toLowerCase();
+      flashKey(keyElsByLetter[lower]);
+      addLetter(lower);
+    }
+  });
+
+  newOrder();
+})();
+</script>
+
+</body>
+</html>
