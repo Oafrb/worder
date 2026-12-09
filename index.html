@@ -285,6 +285,21 @@
     max-width: 480px;
   }
 
+  /* a short reaction word pops in under the order - "NICE" through
+     "DELICIOUS" for a hit (stronger with longer words), a grim line
+     for a miss - and fades out again with the rest of the order */
+  .feedback.success-pop,
+  .feedback.fail-pop {
+    animation: feedback-pop-in 0.3s ease-out both;
+  }
+  .feedback.success-pop { color: var(--fg); }
+  .feedback.fail-pop { color: #a30000; }
+  @keyframes feedback-pop-in {
+    0%   { opacity: 0; transform: translateY(6px) scale(0.8); }
+    60%  { opacity: 1; transform: translateY(-2px) scale(1.1); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
   .keyboard {
     --key-size: 46px;
     display: flex;
@@ -832,12 +847,24 @@
     }
   }
 
+  // reaction word gets stronger the longer the word served was
+  const SUCCESS_REACTIONS = ["NICE", "TASTY", "MMM!", "YUMMY", "WOW!", "AMAZING", "DELICIOUS"];
+  function successReactionFor(word) {
+    const idx = Math.min(word.length, SUCCESS_REACTIONS.length) - 1;
+    return SUCCESS_REACTIONS[Math.max(idx, 0)];
+  }
+
+  const FAIL_REACTIONS = ["YUCK", "EWW", "DISGUSTING", "I'M ALLERGIC AND GOING TO DIE", "YOU POISONED MY NAN!"];
+  function failReactionRandom() {
+    return FAIL_REACTIONS[Math.floor(Math.random() * FAIL_REACTIONS.length)];
+  }
+
   function successOrder(word) {
     locked = true;
     clearInterval(timerInterval);
     servedWordsThisDay.push(word);
-    feedback.textContent = " ";
-    feedback.className = "feedback";
+    feedback.textContent = successReactionFor(word);
+    feedback.className = "feedback success-pop";
     animateSuccessWord(word);
     setTimeout(newOrder, 1500);
   }
@@ -866,8 +893,8 @@
   function failOrder(word) {
     locked = true;
     clearInterval(timerInterval);
-    feedback.textContent = " ";
-    feedback.className = "feedback";
+    feedback.textContent = failReactionRandom();
+    feedback.className = "feedback fail-pop";
     animateFailWord(word);
     setTimeout(newOrder, 2000);
   }
