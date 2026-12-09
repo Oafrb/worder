@@ -284,6 +284,15 @@
     background: var(--fg);
     color: var(--bg);
   }
+  /* invisible, enlarged tap target: extends further vertically (more
+     room in the row gap) than horizontally (tighter gap between
+     neighbouring keys), with no background/border so it never shows */
+  .key::before {
+    content: "";
+    position: absolute;
+    inset: -7px -3px;
+    z-index: 0;
+  }
   /* the "grow" cue is a separate, purely decorative ring that expands
      outward from the key - it never touches pointer-events, so it
      can visually spill into a neighbour without ever stealing or
