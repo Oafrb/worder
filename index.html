@@ -225,6 +225,58 @@
     word-break: break-all;
     margin-bottom: calc(var(--px) * 1.25);
     max-width: 480px;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  /* a served word: bounce once, then each letter jumbles off on its
+     own path and fades out, instead of a "served" message */
+  .word-letter {
+    display: inline-block;
+    will-change: transform, opacity;
+  }
+  .current-word.success-bounce {
+    animation: word-bounce 0.26s cubic-bezier(.36, 1.9, .4, 1) both;
+  }
+  @keyframes word-bounce {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(1.4); }
+    70%  { transform: scale(0.9); }
+    100% { transform: scale(1.08); }
+  }
+  .current-word.success-falling .word-letter {
+    animation: letter-fall 0.65s ease-in both;
+    animation-delay: var(--delay);
+  }
+  @keyframes letter-fall {
+    0%   { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+    100% { transform: translate(var(--dx), 80px) rotate(var(--rot)); opacity: 0; }
+  }
+
+  /* a rejected word: violent janky shake with a faint dark red
+     outline glowing behind the letters */
+  .current-word.fail-shake {
+    animation: word-fail-shake 0.42s steps(2, end) 2;
+    text-shadow:
+      -1px -1px 0 rgba(120, 0, 0, 0.3),
+       1px -1px 0 rgba(120, 0, 0, 0.3),
+      -1px  1px 0 rgba(120, 0, 0, 0.3),
+       1px  1px 0 rgba(120, 0, 0, 0.3),
+       0 0 12px rgba(150, 0, 0, 0.25);
+  }
+  @keyframes word-fail-shake {
+    0%   { transform: translate(0, 0) rotate(0deg); }
+    10%  { transform: translate(-9px, 3px) rotate(-7deg); }
+    20%  { transform: translate(8px, -5px) rotate(6deg); }
+    30%  { transform: translate(-7px, 5px) rotate(-8deg); }
+    40%  { transform: translate(10px, -2px) rotate(7deg); }
+    50%  { transform: translate(-10px, -4px) rotate(-6deg); }
+    60%  { transform: translate(7px, 4px) rotate(8deg); }
+    70%  { transform: translate(-8px, -5px) rotate(-7deg); }
+    80%  { transform: translate(9px, 3px) rotate(6deg); }
+    90%  { transform: translate(-5px, -2px) rotate(-4deg); }
+    100% { transform: translate(0, 0) rotate(0deg); }
   }
 
   .feedback {
@@ -702,6 +754,7 @@
     orderNumEl.textContent = orderNum;
     requiredLetters = pickRequiredLetters();
     currentWord = "";
+    inputDisplay.className = "current-word";
     inputDisplay.textContent = "\u00A0";
     feedback.textContent = "\u00A0";
     feedback.className = "feedback";
@@ -713,7 +766,7 @@
       promptText.innerHTML = `CUSTOMER WANTS A WORD WITH "<span class="letters">${requiredLetters[0].toUpperCase()}</span>" AND "<span class="letters">${requiredLetters[1].toUpperCase()}</span>"`;
     }
 
-    maxTime = 12000 - Math.min(orderNum * 150, 5000); // gets faster, floors around 7s
+    maxTime = 20000; // 20 seconds per customer
     timeLeft = maxTime;
     clearInterval(timerInterval);
     resetTimerSquares();
@@ -782,9 +835,31 @@
     locked = true;
     clearInterval(timerInterval);
     servedWordsThisDay.push(word);
-    feedback.textContent = "SERVED! CUSTOMER IS HAPPY.";
+    feedback.textContent = " ";
     feedback.className = "feedback";
-    setTimeout(newOrder, 1100);
+    animateSuccessWord(word);
+    setTimeout(newOrder, 1500);
+  }
+
+  // the word bounces once, then each letter jumbles off on its own
+  // random little path and fades away - this IS the "served" feedback
+  function animateSuccessWord(word) {
+    inputDisplay.className = "current-word";
+    inputDisplay.innerHTML = "";
+    word.toUpperCase().split("").forEach((ch, i) => {
+      const span = document.createElement('span');
+      span.className = 'word-letter';
+      span.textContent = ch;
+      span.style.setProperty('--dx', (Math.random() * 70 - 35).toFixed(1) + 'px');
+      span.style.setProperty('--rot', (Math.random() * 120 - 60).toFixed(1) + 'deg');
+      span.style.setProperty('--delay', (i * 35) + 'ms');
+      inputDisplay.appendChild(span);
+    });
+    inputDisplay.classList.add('success-bounce');
+    setTimeout(() => {
+      inputDisplay.classList.remove('success-bounce');
+      inputDisplay.classList.add('success-falling');
+    }, 260);
   }
 
   function failOrder(msg) {
@@ -792,6 +867,10 @@
     clearInterval(timerInterval);
     feedback.textContent = "X " + msg;
     feedback.className = "feedback";
+    inputDisplay.classList.remove('fail-shake');
+    // force a reflow so the shake can replay even on back-to-back fails
+    void inputDisplay.offsetWidth;
+    inputDisplay.classList.add('fail-shake');
     setTimeout(newOrder, 1300);
   }
 
