@@ -111,48 +111,37 @@
     line-height: 1.8;
   }
 
-  .scoreboard {
-    position: relative;
-    z-index: 2;
-    display: flex;
-    gap: var(--px);
-    margin-bottom: calc(var(--px) * 1.5);
-    font-size: 0.6em;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-  .scoreboard .stat {
-    border: 2px solid var(--fg);
-    box-shadow: 4px 4px 0 0 var(--shade);
-    padding: 6px 10px;
-  }
-  .scoreboard span { font-weight: bold; }
-
-  /* midsection: background video sits behind the timer, word display,
-     feedback and buttons, between the order ticket and the keyboard */
+  /* midsection: background video sits behind the timer, word display
+     and feedback, between the order ticket and the keyboard */
   .midsection {
     position: relative;
     width: 100%;
     max-width: 480px;
+    min-height: calc(var(--px) * 16);
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: var(--px);
   }
   .bg-video {
     position: absolute;
-    inset: calc(var(--px) * -0.5);
-    width: calc(100% + var(--px));
-    height: calc(100% + var(--px));
-    object-fit: cover;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    /* contain (not cover) so the whole clip is visible, never cropped;
+       any letterbox bars are black and blend straight into the bg */
+    object-fit: contain;
     z-index: 0;
-    filter: grayscale(1) contrast(1.35) brightness(0.75);
+    filter: grayscale(1) contrast(1.35) brightness(0.8);
     pointer-events: none;
   }
   .midsection::before {
     content: "";
     position: absolute;
-    inset: calc(var(--px) * -0.5);
-    background: rgba(0, 0, 0, 0.45);
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
     z-index: 1;
     pointer-events: none;
   }
@@ -163,6 +152,10 @@
     padding: calc(var(--px) * 1.25) var(--px);
     max-width: 480px;
     width: 100%;
+    min-height: calc(var(--px) * 9);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     text-align: center;
     margin-bottom: calc(var(--px) * 1.5);
     margin-right: var(--px);
@@ -300,13 +293,13 @@
     }
     h1 { font-size: 0.95em; margin-bottom: var(--px); }
     h1::after { margin-top: 6px; letter-spacing: 4px; }
-    .scoreboard { font-size: 0.5em; gap: 6px; margin-bottom: var(--px); }
-    .scoreboard .stat { padding: 4px 6px; }
     .order-ticket {
       padding: calc(var(--px) * 1.1) calc(var(--px) * 0.75);
+      min-height: calc(var(--px) * 8);
       margin-bottom: var(--px);
     }
     .order-ticket .prompt { font-size: 0.58em; line-height: 1.9; }
+    .midsection { min-height: calc(var(--px) * 13); }
     .timer-bar { margin-bottom: var(--px); height: calc(var(--px) * 1.4); }
     .timer-square { width: calc(var(--px) * 1.1); }
     .current-word { font-size: 0.95em; margin-bottom: 6px; }
@@ -331,7 +324,6 @@
   /* very short viewports (iPhone SE landscape-ish heights, small phones) */
   @media (max-height: 700px) {
     h1::after { display: none; }
-    .scoreboard { margin-bottom: 6px; }
     .order-ticket { margin-bottom: 8px; }
     .timer-bar { margin-bottom: 8px; }
   }
@@ -340,12 +332,6 @@
 <body>
 
 <h1>ORDER UP</h1>
-
-<div class="scoreboard">
-  <div class="stat">SCORE <span id="score">0</span></div>
-  <div class="stat">STREAK <span id="streak">0</span></div>
-  <div class="stat">MISS <span id="misses">0</span></div>
-</div>
 
 <div class="order-ticket pixel-box">
   <div class="label">ORDER #<span id="orderNum">1</span></div>
@@ -408,9 +394,6 @@
   const inputDisplay = document.getElementById('inputDisplay');
   const promptText = document.getElementById('promptText');
   const feedback = document.getElementById('feedback');
-  const scoreEl = document.getElementById('score');
-  const streakEl = document.getElementById('streak');
-  const missesEl = document.getElementById('misses');
   const orderNumEl = document.getElementById('orderNum');
   const timerBar = document.getElementById('timerBar');
 
@@ -439,7 +422,7 @@
 
   let currentWord = "";
   let requiredLetters = [];
-  let score = 0, streak = 0, misses = 0, orderNum = 0;
+  let orderNum = 0;
   let timeLeft = 0, maxTime = 0, timerInterval = null;
   let locked = false;
 
@@ -539,10 +522,6 @@
   function successOrder() {
     locked = true;
     clearInterval(timerInterval);
-    score += 10 + streak * 2;
-    streak++;
-    scoreEl.textContent = score;
-    streakEl.textContent = streak;
     feedback.textContent = "SERVED! CUSTOMER IS HAPPY.";
     feedback.className = "feedback";
     setTimeout(newOrder, 1100);
@@ -551,10 +530,6 @@
   function failOrder(msg) {
     locked = true;
     clearInterval(timerInterval);
-    streak = 0;
-    misses++;
-    streakEl.textContent = streak;
-    missesEl.textContent = misses;
     feedback.textContent = "X " + msg;
     feedback.className = "feedback";
     setTimeout(newOrder, 1300);
