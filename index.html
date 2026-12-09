@@ -291,9 +291,11 @@
      fits without scrolling, keyboard included */
   @media (max-width: 480px) {
     :root { --px: 8px; }
+    html, body { height: 100dvh; }
     body {
       padding-top: calc(var(--px) * 1.5);
-      padding-bottom: calc(var(--px) * 1.5 + env(safe-area-inset-bottom));
+      padding-bottom: 0;
+      overflow: hidden;
     }
     h1 { font-size: 0.95em; margin-bottom: var(--px); }
     h1::after { margin-top: 6px; letter-spacing: 4px; }
@@ -310,9 +312,21 @@
     .feedback { font-size: 0.52em; margin-bottom: var(--px); }
     .action-row { margin-bottom: calc(var(--px) * 1.25); gap: 8px; }
     .action-row button { padding: 10px 16px; font-size: 0.52em; }
-    .keyboard { gap: 6px; }
-    .kb-row { gap: 4px; }
-    .key { font-size: 0.55em; padding: 10px 0; max-width: 40px; }
+
+    /* push the keyboard down to sit naturally at the bottom of the
+       screen, and make it noticeably taller/easier to tap */
+    .keyboard {
+      margin-top: auto;
+      gap: 8px;
+      max-width: 100%;
+      padding-bottom: calc(var(--px) + env(safe-area-inset-bottom));
+    }
+    .kb-row { gap: 5px; }
+    .key {
+      font-size: 0.6em;
+      padding: 20px 0;
+      max-width: 42px;
+    }
   }
 
   /* very short viewports (iPhone SE landscape-ish heights, small phones) */
