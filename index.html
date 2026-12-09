@@ -254,29 +254,20 @@
     100% { transform: translate(var(--dx), 80px) rotate(var(--rot)); opacity: 0; }
   }
 
-  /* a rejected word: violent janky shake with a faint dark red
-     outline glowing behind the letters */
-  .current-word.fail-shake {
-    animation: word-fail-shake 0.42s steps(2, end) 2;
+  /* a rejected word: no message, the letters just quietly fade away
+     with a faint dark red tint - the order is lost, no retry */
+  .current-word.fail-fade {
     text-shadow:
-      -1px -1px 0 rgba(120, 0, 0, 0.3),
-       1px -1px 0 rgba(120, 0, 0, 0.3),
-      -1px  1px 0 rgba(120, 0, 0, 0.3),
-       1px  1px 0 rgba(120, 0, 0, 0.3),
-       0 0 12px rgba(150, 0, 0, 0.25);
+      0 0 10px rgba(150, 0, 0, 0.3),
+      0 0 2px rgba(150, 0, 0, 0.35);
   }
-  @keyframes word-fail-shake {
-    0%   { transform: translate(0, 0) rotate(0deg); }
-    10%  { transform: translate(-9px, 3px) rotate(-7deg); }
-    20%  { transform: translate(8px, -5px) rotate(6deg); }
-    30%  { transform: translate(-7px, 5px) rotate(-8deg); }
-    40%  { transform: translate(10px, -2px) rotate(7deg); }
-    50%  { transform: translate(-10px, -4px) rotate(-6deg); }
-    60%  { transform: translate(7px, 4px) rotate(8deg); }
-    70%  { transform: translate(-8px, -5px) rotate(-7deg); }
-    80%  { transform: translate(9px, 3px) rotate(6deg); }
-    90%  { transform: translate(-5px, -2px) rotate(-4deg); }
-    100% { transform: translate(0, 0) rotate(0deg); }
+  .current-word.fail-fade .word-letter {
+    animation: letter-fade-out 0.55s ease-out both;
+    animation-delay: var(--delay);
+  }
+  @keyframes letter-fade-out {
+    0%   { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(14px); opacity: 0; }
   }
 
   .feedback {
@@ -466,17 +457,34 @@
     50% { opacity: 0.25; }
   }
 
-  /* little pixel coin: a filled disc with a dark rim so it still reads
-     as a coin in a strictly black/white palette */
+  /* little pixel coin: a chunky, hard-edged blocky ring (no curves, no
+     color) so it reads as a coin while staying strictly 1-bit */
   .coin-icon {
     display: inline-block;
-    width: 0.8em;
-    height: 0.8em;
+    position: relative;
+    width: 0.85em;
+    height: 0.85em;
     margin-left: 6px;
-    border-radius: 50%;
     background: var(--fg);
-    box-shadow: inset 0 0 0 2px var(--bg);
-    vertical-align: -0.12em;
+    vertical-align: -0.14em;
+    clip-path: polygon(
+      30% 0%, 70% 0%,
+      100% 30%, 100% 70%,
+      70% 100%, 30% 100%,
+      0% 70%, 0% 30%
+    );
+  }
+  .coin-icon::before {
+    content: "";
+    position: absolute;
+    inset: 24%;
+    background: var(--bg);
+    clip-path: polygon(
+      30% 0%, 70% 0%,
+      100% 30%, 100% 70%,
+      70% 100%, 30% 100%,
+      0% 70%, 0% 30%
+    );
   }
   .summary-row .coin-icon {
     width: 0.7em;
@@ -791,7 +799,7 @@
 
     if (timeLeft <= 0) {
       clearInterval(timerInterval);
-      if (!locked) failOrder("TOO SLOW! ORDER SENT BACK.");
+      if (!locked) failOrder(currentWord);
     }
   }
 
@@ -827,7 +835,7 @@
     if (hasAll) {
       successOrder(word);
     } else {
-      failOrder(`"${word.toUpperCase()}" IS MISSING A LETTER.`);
+      failOrder(word);
     }
   }
 
@@ -862,16 +870,30 @@
     }, 260);
   }
 
-  function failOrder(msg) {
+  function failOrder(word) {
     locked = true;
     clearInterval(timerInterval);
-    feedback.textContent = "X " + msg;
+    feedback.textContent = " ";
     feedback.className = "feedback";
-    inputDisplay.classList.remove('fail-shake');
-    // force a reflow so the shake can replay even on back-to-back fails
-    void inputDisplay.offsetWidth;
-    inputDisplay.classList.add('fail-shake');
-    setTimeout(newOrder, 1300);
+    animateFailWord(word);
+    setTimeout(newOrder, 950);
+  }
+
+  // no message, no second chance: the letters just quietly fade away
+  // with a faint red tint and the order moves straight to the next one
+  function animateFailWord(word) {
+    inputDisplay.className = "current-word";
+    inputDisplay.innerHTML = "";
+    const letters = (word || "").toUpperCase().split("");
+    if (!letters.length) return;
+    letters.forEach((ch, i) => {
+      const span = document.createElement('span');
+      span.className = 'word-letter';
+      span.textContent = ch;
+      span.style.setProperty('--delay', (i * 30) + 'ms');
+      inputDisplay.appendChild(span);
+    });
+    inputDisplay.classList.add('fail-fade');
   }
 
   document.addEventListener('keydown', (e) => {
