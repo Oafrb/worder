@@ -16,7 +16,6 @@
     --px: 10px;              /* base pixel unit */
     --bg: #000000;
     --fg: #ffffff;
-    --shade: rgba(255,255,255,0.22);   /* faint light-grey pixel shadow */
     --notch: 6px;            /* corner notch size for stepped pixel edges */
   }
   * {
@@ -71,12 +70,10 @@
     z-index: 1;
   }
 
-  /* generic chunky pixel border with stepped (notched) corners and
-     a faint grey offset shadow instead of a solid block */
+  /* generic chunky pixel border with stepped (notched) corners */
   .pixel-box {
     background: var(--bg);
     border: calc(var(--px) * 0.8) solid var(--fg);
-    box-shadow: var(--px) var(--px) 0 0 var(--shade);
     border-radius: 0;
     clip-path: polygon(
       var(--notch) 0, calc(100% - var(--notch)) 0,
@@ -184,7 +181,6 @@
     height: calc(var(--px) * 1.4);
     background: var(--bg);
     border: 2px solid var(--fg);
-    box-shadow: 4px 4px 0 0 var(--shade);
     overflow: hidden;
     margin-bottom: calc(var(--px) * 1.5);
     margin-right: var(--px);
@@ -254,7 +250,6 @@
     background: var(--bg);
     border: 2px solid var(--fg);
     border-radius: 4px;
-    box-shadow: 3px 3px 0 0 var(--shade);
     color: var(--fg);
     font-family: 'Press Start 2P', monospace;
     font-size: 0.65em;
@@ -397,6 +392,29 @@
     else if (target.dataset.action === 'backspace') backspace();
     else if (target.dataset.key) addLetter(target.dataset.key);
   });
+
+  // touch feedback: highlight the key the same way a physical keypress
+  // does, plus a short haptic buzz where the device supports it
+  function hapticTap() {
+    if (navigator.vibrate) {
+      try { navigator.vibrate(8); } catch (e) { /* ignore */ }
+    }
+  }
+
+  keyboardEl.addEventListener('touchstart', (e) => {
+    const target = e.target.closest('.key');
+    if (!target) return;
+    target.classList.add('pressed');
+    hapticTap();
+  }, { passive: true });
+
+  function clearTouchPress(e) {
+    const target = e.target.closest('.key');
+    if (!target) return;
+    target.classList.remove('pressed');
+  }
+  keyboardEl.addEventListener('touchend', clearTouchPress, { passive: true });
+  keyboardEl.addEventListener('touchcancel', clearTouchPress, { passive: true });
 
   const inputDisplay = document.getElementById('inputDisplay');
   const promptText = document.getElementById('promptText');
