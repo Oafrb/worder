@@ -406,12 +406,56 @@
     font-size: 0.85em;
     margin-bottom: calc(var(--px) * 2);
     letter-spacing: 1px;
-  }
-  .summary-continue {
-    animation: blink-text 1.1s steps(1) infinite;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   @keyframes blink-text {
     50% { opacity: 0.25; }
+  }
+
+  /* little pixel coin: a filled disc with a dark rim so it still reads
+     as a coin in a strictly black/white palette */
+  .coin-icon {
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--fg);
+    box-shadow: inset 0 0 0 2px var(--bg);
+    vertical-align: -0.12em;
+  }
+  .summary-row .coin-icon {
+    width: 0.7em;
+    height: 0.7em;
+    margin-left: 4px;
+  }
+
+  /* shared GO button for the day-intro and day-end scenes: the player
+     must press it (or Enter) to move on, nothing advances on its own */
+  .scene-go-btn {
+    margin-top: calc(var(--px) * 1.75);
+    padding: 12px 40px;
+    font-family: inherit;
+    font-size: 0.65em;
+    letter-spacing: 3px;
+    background: var(--fg);
+    color: var(--bg);
+    border: none;
+    cursor: pointer;
+    clip-path: polygon(
+      var(--notch) 0, calc(100% - var(--notch)) 0,
+      100% var(--notch), 100% calc(100% - var(--notch)),
+      calc(100% - var(--notch)) 100%, var(--notch) 100%,
+      0 calc(100% - var(--notch)), 0 var(--notch)
+    );
+    animation: blink-text 1.3s steps(1) infinite;
+  }
+  .scene-go-btn:active {
+    background: var(--bg);
+    color: var(--fg);
+    box-shadow: inset 0 0 0 2px var(--fg);
   }
 
   /* tighten everything up on phone-width screens so the whole game
@@ -488,10 +532,11 @@
 
 </div>
 
-<!-- day-start title card: black, fades in "DAY n", holds, fades out -->
+<!-- day-start title card: black, fades in "DAY n", waits for GO -->
 <div class="scene-overlay" id="sceneOverlay">
   <div class="scene-day" id="sceneDayText">DAY 1</div>
   <div class="scene-sub">COMPLETE CUSTOMERS' ORDERS</div>
+  <button type="button" class="scene-go-btn" id="sceneGoBtn">GO</button>
 </div>
 
 <!-- end-of-day recap: words served, letter counts, coins earned -->
@@ -499,8 +544,8 @@
   <div class="scene-day" id="summaryTitle">DAY 1 COMPLETE</div>
   <div class="summary-count"><span id="summaryWordCount">0</span> ORDERS SERVED</div>
   <div class="summary-list" id="summaryList"></div>
-  <div class="summary-coins">+<span id="summaryCoins">0</span> COINS</div>
-  <div class="scene-sub summary-continue">TAP TO CONTINUE</div>
+  <div class="summary-coins">+<span id="summaryCoins">0</span><span class="coin-icon"></span></div>
+  <button type="button" class="scene-go-btn" id="summaryGoBtn">GO</button>
 </div>
 
 <script>
@@ -580,8 +625,27 @@
   const summaryWordCountEl = document.getElementById('summaryWordCount');
   const summaryListEl = document.getElementById('summaryList');
   const summaryCoinsEl = document.getElementById('summaryCoins');
+  const sceneGoBtn = document.getElementById('sceneGoBtn');
+  const summaryGoBtn = document.getElementById('summaryGoBtn');
 
-  const DAY_DURATION_MS = 120000; // each day lasts 2 minutes of play
+  // the background clip can silently pause itself on some mobile browsers
+  // (app backgrounded, autoplay throttling, decode hiccups) - watch for it
+  // and resume playback rather than leaving a frozen frame behind
+  const bgVideo = document.querySelector('.bg-video');
+  if (bgVideo) {
+    const keepBgPlaying = () => {
+      if (bgVideo.paused) bgVideo.play().catch(() => {});
+    };
+    bgVideo.addEventListener('pause', keepBgPlaying);
+    bgVideo.addEventListener('stalled', keepBgPlaying);
+    bgVideo.addEventListener('suspend', keepBgPlaying);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) keepBgPlaying();
+    });
+    setInterval(keepBgPlaying, 2000);
+  }
+
+  const DAY_DURATION_MS = 40000; // each day lasts 40 seconds of play
   let dayNumber = 1;
   let dayTimeLeft = DAY_DURATION_MS;
   let dayTimerInterval = null;
@@ -750,11 +814,22 @@
     sceneDayTextEl.textContent = "DAY " + n;
     sceneOverlayEl.classList.add('visible');
 
-    // hold on screen, then fade out and start the day
-    setTimeout(() => {
+    // waits here until the player presses GO (or Enter) - no auto-advance
+    let advanced = false;
+    function onGo() {
+      if (advanced) return;
+      advanced = true;
+      hapticTap();
+      sceneGoBtn.removeEventListener('pointerdown', onGo);
+      document.removeEventListener('keydown', onKeyGo);
       sceneOverlayEl.classList.remove('visible');
       setTimeout(beginDay, 750);
-    }, 2300);
+    }
+    function onKeyGo(e) {
+      if (e.key === "Enter") onGo();
+    }
+    sceneGoBtn.addEventListener('pointerdown', onGo);
+    document.addEventListener('keydown', onKeyGo);
   }
 
   function beginDay() {
@@ -794,31 +869,30 @@
     summaryCoinsEl.textContent = coinTotal;
     summaryListEl.innerHTML = words.length
       ? words.map(w =>
-          `<div class="summary-row"><span>${w.toUpperCase()}</span><span>${w.length} LETTERS</span></div>`
+          `<div class="summary-row"><span>${w.toUpperCase()}</span><span>${w.length} ×<span class="coin-icon"></span></span></div>`
         ).join("")
       : `<div class="summary-row"><span>NO ORDERS SERVED</span></div>`;
 
     summaryOverlayEl.classList.add('visible');
 
+    // waits here until the player presses GO (or Enter) - no auto-advance
     let advanced = false;
-    const autoTimer = setTimeout(advance, 7000);
-
-    function onPointerAdvance() { advance(); }
-    function onKeyAdvance() { advance(); }
-
     function advance() {
       if (advanced) return;
       advanced = true;
-      clearTimeout(autoTimer);
-      summaryOverlayEl.removeEventListener('pointerdown', onPointerAdvance);
+      hapticTap();
+      summaryGoBtn.removeEventListener('pointerdown', advance);
       document.removeEventListener('keydown', onKeyAdvance);
 
       summaryOverlayEl.classList.remove('visible');
       dayNumber++;
       setTimeout(() => startDayIntro(dayNumber), 700);
     }
+    function onKeyAdvance(e) {
+      if (e.key === "Enter") advance();
+    }
 
-    summaryOverlayEl.addEventListener('pointerdown', onPointerAdvance);
+    summaryGoBtn.addEventListener('pointerdown', advance);
     document.addEventListener('keydown', onKeyAdvance);
   }
 
