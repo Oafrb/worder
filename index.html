@@ -272,25 +272,39 @@
     -webkit-user-select: none;
     touch-action: manipulation;
     text-transform: uppercase;
-    /* snappy grow-in, slightly slower settle back down so the press
-       still reads clearly even on a very quick tap */
-    transition: transform 0.04s ease-out, background 0.04s ease-out;
+    /* the key's own hit-box never resizes and is never disabled, so
+       typing fast - including the same key twice in a row - never
+       drops a tap; color flips instantly for feedback */
+    transition: background 0.03s linear, color 0.03s linear;
     position: relative;
     z-index: 1;
   }
   .key:active,
   .key.pressed {
-    transform: scale(1.15);
     background: var(--fg);
     color: var(--bg);
-    z-index: 3;
-    /* the growing key can visually spill into a neighbour's hit area;
-       since its action already fired on pointerdown, it doesn't need
-       to catch any more pointer events itself - this lets a fast
-       second tap on the key next to it land correctly instead of
-       being swallowed by the still-shrinking previous key */
+  }
+  /* the "grow" cue is a separate, purely decorative ring that expands
+     outward from the key - it never touches pointer-events, so it
+     can visually spill into a neighbour without ever stealing or
+     delaying that neighbour's own taps */
+  .key::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border: 2px solid var(--fg);
+    border-radius: 6px;
+    opacity: 0;
+    transform: scale(1);
     pointer-events: none;
-    transition: transform 0.03s ease-out, background 0.03s ease-out;
+    z-index: 2;
+    transition: transform 0.03s ease-out, opacity 0.03s ease-out;
+  }
+  .key:active::after,
+  .key.pressed::after {
+    opacity: 1;
+    transform: scale(1.28);
+    transition: transform 0.025s ease-out, opacity 0.025s ease-out;
   }
   .key.backspace, .key.enter {
     background: var(--fg);
