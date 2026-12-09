@@ -240,34 +240,6 @@
     max-width: 480px;
   }
 
-  .action-row {
-    display: flex;
-    gap: var(--px);
-    margin-bottom: calc(var(--px) * 2);
-  }
-  .action-row button {
-    padding: 12px 20px;
-    border: 2px solid var(--fg);
-    box-shadow: 4px 4px 0 0 var(--shade);
-    background: var(--bg);
-    color: var(--fg);
-    font-family: 'Press Start 2P', monospace;
-    font-size: 0.6em;
-    cursor: pointer;
-    touch-action: manipulation;
-    clip-path: polygon(
-      4px 0, calc(100% - 4px) 0,
-      100% 4px, 100% calc(100% - 4px),
-      calc(100% - 4px) 100%, 4px 100%,
-      0 calc(100% - 4px), 0 4px
-    );
-  }
-  .action-row button:active {
-    box-shadow: none;
-    transform: translate(4px, 4px);
-  }
-  #submitBtn { background: var(--fg); color: var(--bg); }
-
   .keyboard {
     display: flex;
     flex-direction: column;
@@ -339,8 +311,6 @@
     .timer-square { width: calc(var(--px) * 1.1); }
     .current-word { font-size: 0.95em; margin-bottom: 6px; }
     .feedback { font-size: 0.52em; margin-bottom: var(--px); }
-    .action-row { margin-bottom: calc(var(--px) * 1.25); gap: 8px; }
-    .action-row button { padding: 10px 16px; font-size: 0.52em; }
 
     /* push the keyboard down to sit naturally at the bottom of the
        screen, and make it noticeably taller/easier to tap */
@@ -389,11 +359,6 @@
 
   <div class="current-word" id="inputDisplay">&nbsp;</div>
   <div class="feedback" id="feedback">&nbsp;</div>
-
-  <div class="action-row">
-    <button id="submitBtn">SERVE</button>
-    <button id="clearBtn">CLEAR</button>
-  </div>
 </div>
 
 <div class="keyboard" id="keyboard"></div>
@@ -448,8 +413,6 @@
   const missesEl = document.getElementById('misses');
   const orderNumEl = document.getElementById('orderNum');
   const timerBar = document.getElementById('timerBar');
-  const submitBtn = document.getElementById('submitBtn');
-  const clearBtn = document.getElementById('clearBtn');
 
   const TOTAL_SQUARES = 20;
   let timerSquares = [];
@@ -596,13 +559,6 @@
     feedback.className = "feedback";
     setTimeout(newOrder, 1300);
   }
-
-  submitBtn.addEventListener('click', submit);
-  clearBtn.addEventListener('click', () => {
-    if (locked) return;
-    currentWord = "";
-    inputDisplay.textContent = "\u00A0";
-  });
 
   document.addEventListener('keydown', (e) => {
     if (locked) return;
