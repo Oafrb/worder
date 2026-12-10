@@ -39,6 +39,7 @@
     --bronze: #b8743a;       /* the three deliberate color breaks: */
     --silver: #cdd3d8;       /* purchased-letter decoration tiers, */
     --gold: #e0b94d;         /* bought in order - bronze, then silver, then gold */
+    --warn: #d6453d;         /* "this key is broken, restore it first" accent */
   }
   * {
     box-sizing: border-box;
@@ -614,23 +615,43 @@
     padding: 4px;
   }
   .shop-letter {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    padding: 8px 2px;
+    gap: 4px;
+    padding: 10px 2px 7px;
     font-family: inherit;
     background: var(--bg);
     color: var(--fg);
-    border: 2px solid var(--fg);
+    border: 3px solid var(--fg);
     cursor: pointer;
+    clip-path: polygon(
+      4px 0, calc(100% - 4px) 0,
+      100% 4px, 100% calc(100% - 4px),
+      calc(100% - 4px) 100%, 4px 100%,
+      0 calc(100% - 4px), 0 4px
+    );
   }
   .shop-letter-ch {
-    font-size: 0.75em;
+    font-size: 0.8em;
+    line-height: 1;
+  }
+  .shop-letter-action {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+  }
+  .shop-letter-action .pixel-icon {
+    transform: scale(0.6);
+  }
+  .shop-letter-action-text {
+    font-size: 0.36em;
+    letter-spacing: 1px;
   }
   .shop-letter-price {
-    font-size: 0.4em;
+    font-size: 0.36em;
     letter-spacing: 1px;
     opacity: 0.85;
   }
@@ -657,16 +678,125 @@
     cursor: default;
   }
   .shop-letter.unaffordable {
-    opacity: 0.35;
+    opacity: 0.4;
   }
-  /* a key not yet bought back: dashed border marks it as "incomplete"
-     rather than simply unaffordable */
+
+  /* a chunky top tab in the NEXT tier's color - a visual "this is what
+     you're upgrading toward" preview. Never shown on a broken (missing)
+     key, since that has to be restored before it can tier up, and never
+     on a maxed gold key, since there's nowhere left to go */
+  .shop-letter:not(.missing)::before {
+    content: "";
+    position: absolute;
+    top: -3px;
+    left: 18%;
+    width: 64%;
+    height: 6px;
+  }
+  .shop-letter:not(.missing):not(.bronze):not(.silver):not(.gold)::before {
+    background: var(--bronze);
+  }
+  .shop-letter.bronze:not(.silver):not(.gold)::before {
+    background: var(--silver);
+  }
+  .shop-letter.silver:not(.gold)::before {
+    background: var(--gold);
+  }
+
+  /* a key not yet bought back: thick dashed warning-red border marks it
+     as "broken" - unmistakably different from a merely unaffordable
+     upgrade, which keeps the plain/tier look and a solid border */
   .shop-letter.missing {
     border-style: dashed;
+    border-color: var(--warn);
+    color: var(--warn);
   }
   .shop-letter.missing .shop-letter-ch {
     opacity: 0.5;
   }
+  .shop-letter.missing .shop-letter-action-text,
+  .shop-letter.missing .shop-letter-price {
+    color: var(--warn);
+    opacity: 1;
+  }
+  .shop-letter.missing:active:not(:disabled) {
+    background: var(--warn);
+    border-color: var(--warn);
+    color: var(--bg);
+  }
+
+  /* maxed-out gold key: nothing left to buy, shown with a sparkle
+     instead of a price */
+  .shop-letter.gold:disabled {
+    opacity: 1;
+  }
+
+  /* tiny hand-drawn 1-bit pixel icons, built from a single 2x2px box
+     casting a grid of box-shadows - crisp hard-edged "sprite" squares,
+     no blur, no anti-aliasing tricks, true to the rest of the game */
+  .pixel-icon {
+    position: relative;
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+  }
+  .pixel-icon::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0;
+    width: 2px; height: 2px;
+    background: transparent;
+  }
+  /* a plus sign: "restore this broken key" */
+  .pixel-icon-plus::before {
+    box-shadow:
+      6px 0px 0 0 currentColor, 8px 0px 0 0 currentColor, 10px 0px 0 0 currentColor,
+      6px 2px 0 0 currentColor, 8px 2px 0 0 currentColor, 10px 2px 0 0 currentColor,
+      6px 4px 0 0 currentColor, 8px 4px 0 0 currentColor, 10px 4px 0 0 currentColor,
+      0px 6px 0 0 currentColor, 2px 6px 0 0 currentColor, 4px 6px 0 0 currentColor,
+      6px 6px 0 0 currentColor, 8px 6px 0 0 currentColor, 10px 6px 0 0 currentColor,
+      12px 6px 0 0 currentColor, 14px 6px 0 0 currentColor, 16px 6px 0 0 currentColor,
+      0px 8px 0 0 currentColor, 2px 8px 0 0 currentColor, 4px 8px 0 0 currentColor,
+      6px 8px 0 0 currentColor, 8px 8px 0 0 currentColor, 10px 8px 0 0 currentColor,
+      12px 8px 0 0 currentColor, 14px 8px 0 0 currentColor, 16px 8px 0 0 currentColor,
+      0px 10px 0 0 currentColor, 2px 10px 0 0 currentColor, 4px 10px 0 0 currentColor,
+      6px 10px 0 0 currentColor, 8px 10px 0 0 currentColor, 10px 10px 0 0 currentColor,
+      12px 10px 0 0 currentColor, 14px 10px 0 0 currentColor, 16px 10px 0 0 currentColor,
+      6px 12px 0 0 currentColor, 8px 12px 0 0 currentColor, 10px 12px 0 0 currentColor,
+      6px 14px 0 0 currentColor, 8px 14px 0 0 currentColor, 10px 14px 0 0 currentColor,
+      6px 16px 0 0 currentColor, 8px 16px 0 0 currentColor, 10px 16px 0 0 currentColor;
+  }
+  /* an up arrow: "this upgrades the key to the next tier" */
+  .pixel-icon-arrow::before {
+    box-shadow:
+      8px 0px 0 0 currentColor,
+      6px 2px 0 0 currentColor, 8px 2px 0 0 currentColor, 10px 2px 0 0 currentColor,
+      4px 4px 0 0 currentColor, 6px 4px 0 0 currentColor, 8px 4px 0 0 currentColor, 10px 4px 0 0 currentColor, 12px 4px 0 0 currentColor,
+      2px 6px 0 0 currentColor, 4px 6px 0 0 currentColor, 6px 6px 0 0 currentColor, 8px 6px 0 0 currentColor, 10px 6px 0 0 currentColor, 12px 6px 0 0 currentColor, 14px 6px 0 0 currentColor,
+      6px 8px 0 0 currentColor, 8px 8px 0 0 currentColor, 10px 8px 0 0 currentColor,
+      6px 10px 0 0 currentColor, 8px 10px 0 0 currentColor, 10px 10px 0 0 currentColor,
+      6px 12px 0 0 currentColor, 8px 12px 0 0 currentColor, 10px 12px 0 0 currentColor,
+      6px 14px 0 0 currentColor, 8px 14px 0 0 currentColor, 10px 14px 0 0 currentColor,
+      6px 16px 0 0 currentColor, 8px 16px 0 0 currentColor, 10px 16px 0 0 currentColor;
+  }
+  /* a little sparkle/star: "maxed out, nothing left to buy here" */
+  .pixel-icon-star::before {
+    box-shadow:
+      8px 0px 0 0 currentColor,
+      8px 2px 0 0 currentColor,
+      4px 4px 0 0 currentColor, 8px 4px 0 0 currentColor, 12px 4px 0 0 currentColor,
+      6px 6px 0 0 currentColor, 8px 6px 0 0 currentColor, 10px 6px 0 0 currentColor,
+      0px 8px 0 0 currentColor, 2px 8px 0 0 currentColor, 4px 8px 0 0 currentColor, 6px 8px 0 0 currentColor, 8px 8px 0 0 currentColor, 10px 8px 0 0 currentColor, 12px 8px 0 0 currentColor, 14px 8px 0 0 currentColor, 16px 8px 0 0 currentColor,
+      6px 10px 0 0 currentColor, 8px 10px 0 0 currentColor, 10px 10px 0 0 currentColor,
+      4px 12px 0 0 currentColor, 8px 12px 0 0 currentColor, 12px 12px 0 0 currentColor,
+      8px 14px 0 0 currentColor,
+      8px 16px 0 0 currentColor;
+  }
+  .shop-letter.missing .pixel-icon-plus { color: var(--warn); }
+  .shop-letter:not(.missing):not(.bronze):not(.silver):not(.gold) .pixel-icon-arrow { color: var(--bronze); }
+  .shop-letter.bronze:not(.silver):not(.gold) .pixel-icon-arrow { color: var(--silver); }
+  .shop-letter.silver:not(.gold) .pixel-icon-arrow { color: var(--gold); }
 
   /* a purchased letter's decoration tier stays on the real keyboard
      forever - bronze, then silver, then gold, each strictly after the
@@ -810,7 +940,7 @@
 <!-- shop: spend wallet coins to turn on-screen keyboard letters gold -->
 <div class="scene-overlay shop-overlay" id="shopOverlay">
   <div class="scene-day">SHOP</div>
-  <div class="shop-sub">BUY GOLD LETTERS FOR YOUR KEYBOARD</div>
+  <div class="shop-sub">RESTORE BROKEN KEYS, THEN UPGRADE THEM</div>
   <div class="summary-wallet"><span id="shopBalance">0</span><span class="coin-icon"></span></div>
   <div class="shop-grid" id="shopGrid"></div>
   <button type="button" class="scene-go-btn" id="shopGoBtn">GO</button>
@@ -966,17 +1096,37 @@
       ch.className = 'shop-letter-ch';
       ch.textContent = letter.toUpperCase();
 
-      const label = document.createElement('span');
-      label.className = 'shop-letter-price';
+      // icon + word together say what buying this does - restore (plus),
+      // upgrade (arrow, tinted toward the tier it leads to), or maxed
+      // (star) - never just a bare price, so the action is never ambiguous
+      const action = document.createElement('span');
+      action.className = 'shop-letter-action';
+      const icon = document.createElement('span');
+      const actionText = document.createElement('span');
+      actionText.className = 'shop-letter-action-text';
       if (maxed) {
-        label.textContent = 'GOLD';
+        icon.className = 'pixel-icon pixel-icon-star';
+        actionText.textContent = 'MAXED';
       } else if (upgrade.kind === 'restore') {
-        label.textContent = 'RESTORE ' + upgrade.price + ' ×';
+        icon.className = 'pixel-icon pixel-icon-plus';
+        actionText.textContent = 'RESTORE';
       } else {
-        label.textContent = upgrade.tier.toUpperCase() + ' ' + upgrade.price + ' ×';
+        icon.className = 'pixel-icon pixel-icon-arrow';
+        actionText.textContent = upgrade.tier.toUpperCase();
       }
+      action.append(icon, actionText);
 
-      btn.append(ch, label);
+      btn.append(ch, action);
+
+      if (!maxed) {
+        const price = document.createElement('span');
+        price.className = 'shop-letter-price';
+        price.append(upgrade.price + " ×");
+        const coinIcon = document.createElement('span');
+        coinIcon.className = 'coin-icon';
+        price.append(coinIcon);
+        btn.append(price);
+      }
 
       if (!maxed && affordable) {
         btn.addEventListener('pointerdown', () => {
