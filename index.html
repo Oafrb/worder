@@ -520,7 +520,10 @@
   }
 
   .keyboard {
-    --key-size: 52px;
+    /* scales with viewport width (not a flat px value) so keys keep
+       growing on wide screens but never outgrow the row's own width
+       on a narrower desktop/tablet window */
+    --key-size: clamp(30px, 6vw, 58px);
     display: flex;
     flex-direction: column;
     gap: 9px;
@@ -537,7 +540,11 @@
      bottom letter row, and the GO/backspace row) is narrower than the
      top row - the classic tapered/"funnel" mobile-keyboard shape */
   .key {
-    background: none;
+    /* a faint, non-transparent tint (not flat black/page-colour) so
+       each key still reads as its own filled cell rather than empty
+       space, without bringing back the stark black box the border
+       removal was about */
+    background: rgba(255, 255, 255, 0.08);
     border: none;
     border-radius: 4px;
     color: var(--fg);
@@ -705,6 +712,18 @@
   }
   .summary-overlay .scene-day {
     font-size: 0.95em;
+  }
+  /* the day-intro screen only (not the shop or day-end recap, which
+     still want their content centered): push "DAY N" right to the
+     top and the GO button right to the bottom, as far apart as the
+     screen allows, instead of both sitting centered together */
+  #sceneOverlay {
+    justify-content: space-between;
+    padding-top: calc(var(--px) * 3);
+    padding-bottom: calc(var(--px) * 3);
+  }
+  #sceneOverlay .scene-go-btn {
+    margin-top: 0;
   }
 
   /* one-time welcome scene before Day 1 - a centered block of prose
@@ -1341,7 +1360,7 @@
        row) holds at any size. rows sit close together now that each
        key is just its own glyph rather than a bordered box */
     .keyboard {
-      --key-size: clamp(28px, 8.6vw, 46px);
+      --key-size: clamp(30px, 9.4vw, 50px);
       margin-top: auto;
       gap: 8px;
       max-width: 100%;
