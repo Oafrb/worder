@@ -469,12 +469,12 @@
     animation: feedback-pop-in 0.3s ease-out both;
   }
   .feedback.success-pop { color: var(--fg); }
-  /* a miss gets a stamped, inverted label instead of a color change -
-     the same "watch out" inversion language as everything else here */
+  /* a miss gets the same red box as an allergic letter - the game's
+     one shared "danger" cue */
   .feedback.fail-pop {
     display: inline-block;
-    background: var(--fg);
-    color: var(--bg);
+    background: #a30000;
+    color: #fff;
     padding: 2px 12px;
   }
   @keyframes feedback-pop-in {
