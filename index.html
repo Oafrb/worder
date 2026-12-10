@@ -958,6 +958,11 @@
       calc(100% - 4px) 100%, 4px 100%,
       0 calc(100% - 4px), 0 4px
     );
+    /* a card's own grid cell is the hard limit - the action row (icon +
+       word) never spills past its border or off-screen, however tight
+       the column, it shrinks to fit instead */
+    min-width: 0;
+    overflow: hidden;
   }
   .shop-letter-ch {
     font-size: 1.15em;
@@ -966,14 +971,22 @@
   .shop-letter-action {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 2px;
+    max-width: 100%;
+    min-width: 0;
   }
   .shop-letter-action .pixel-icon {
     transform: scale(0.7);
+    flex: none;
   }
   .shop-letter-action-text {
     font-size: 0.48em;
     letter-spacing: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: clip;
+    min-width: 0;
   }
   .shop-letter-price {
     font-size: 0.48em;
@@ -1290,20 +1303,31 @@
       padding: 15px 0;
     }
 
-    /* shop: fewer columns on a narrow phone screen so each letter stays
-       big enough to read and tap - grid-auto-rows: 1fr (set above) still
-       stretches however many rows that makes to fill all the space
-       between the header and the GO button, so it never needs to scroll */
-    .shop-overlay { padding-top: calc(var(--px) * 1.5); }
-    .shop-sub { font-size: 0.52em; margin-bottom: var(--px); }
+    /* shop: fewer, bigger columns on a narrow phone screen so each card
+       is large enough to read and tap without its text spilling past
+       its own border (or off the edge of the screen) - grid-auto-rows:
+       1fr (set above) still stretches however many rows that makes to
+       fill all the space between the header and the GO button, so it
+       never needs to scroll */
+    .shop-overlay { padding-top: calc(var(--px) * 1.25); }
+    .shop-header .pixel-icon { transform: scale(0.85); }
+    .shop-sub { font-size: 0.46em; margin-bottom: calc(var(--px) * 0.75); }
+    .shop-sub::after { margin-top: 6px; letter-spacing: 4px; }
     .shop-grid {
-      grid-template-columns: repeat(5, 1fr);
-      gap: 5px;
-      margin: calc(var(--px) * 0.5) 0 var(--px);
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin: calc(var(--px) * 0.4) 0 calc(var(--px) * 0.75);
     }
-    .shop-letter { padding: 2px; gap: 2px; }
-    .shop-letter-ch { font-size: 1em; }
-    .shop-letter-action-text, .shop-letter-price { font-size: 0.42em; }
+    .shop-letter {
+      padding: 3px 1px;
+      gap: 3px;
+      border-width: 4px;
+    }
+    .shop-letter.silver, .shop-letter.gold { border-width: 5px; }
+    .shop-letter-ch { font-size: 1.3em; }
+    .shop-letter-action { gap: 1px; }
+    .shop-letter-action .pixel-icon { transform: scale(0.6); }
+    .shop-letter-action-text, .shop-letter-price { font-size: 0.5em; letter-spacing: 0; }
   }
 
   /* wider screens: more columns so cards stay a sensible size instead of
