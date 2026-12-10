@@ -628,6 +628,46 @@
   .summary-overlay .scene-day {
     font-size: 0.95em;
   }
+
+  /* one-time welcome scene before Day 1 - a left-aligned block of
+     lines that each type themselves out, a character at a time, with
+     a very gentle jiggle-fade rather than the order ticket's punchier
+     one. The overlay itself handles the whole-scene fade in/out via
+     the shared .scene-overlay/.visible transition above. */
+  .intro-overlay { cursor: pointer; }
+  .intro-lines {
+    width: 100%;
+    max-width: 460px;
+    text-align: left;
+  }
+  .intro-line {
+    font-size: 0.6em;
+    line-height: 2;
+    letter-spacing: 1px;
+  }
+  .intro-title {
+    font-size: 1.3em;
+    letter-spacing: 4px;
+    text-align: center;
+    margin-bottom: calc(var(--px) * 2);
+  }
+  .intro-gap {
+    margin-top: calc(var(--px) * 1.5);
+  }
+  .intro-signature {
+    margin-top: calc(var(--px) * 1.5);
+    padding-left: 60%;
+  }
+  .intro-overlay .char-in {
+    display: inline-block;
+    opacity: 0;
+    animation: intro-char-jiggle-in 0.55s ease-out both;
+  }
+  @keyframes intro-char-jiggle-in {
+    0%   { opacity: 0; transform: translateY(-2px) rotate(-2deg) scale(0.92); }
+    60%  { opacity: 1; transform: translateY(0.5px) rotate(1.5deg) scale(1.02); }
+    100% { opacity: 1; transform: translateY(0) rotate(0deg) scale(1); }
+  }
   .summary-count {
     font-size: 0.6em;
     margin-bottom: calc(var(--px) * 1.25);
@@ -1199,6 +1239,13 @@
 
 </div>
 
+<!-- one-time welcome scene, shown before Day 1 only: fades in, types
+     itself out line by line, holds, then fades out into the Day 1
+     intro card. Tap/click/Enter skips straight to the end of it. -->
+<div class="scene-overlay intro-overlay" id="introOverlay">
+  <div class="intro-lines" id="introLines"></div>
+</div>
+
 <!-- day-start title card: black, fades in "DAY n", waits for GO -->
 <div class="scene-overlay" id="sceneOverlay">
   <div class="scene-day" id="sceneDayText">DAY 1</div>
@@ -1305,6 +1352,8 @@
   const timerBar = document.getElementById('timerBar');
 
   const gameContentEl = document.getElementById('gameContent');
+  const introOverlayEl = document.getElementById('introOverlay');
+  const introLinesEl = document.getElementById('introLines');
   const sceneOverlayEl = document.getElementById('sceneOverlay');
   const sceneDayTextEl = document.getElementById('sceneDayText');
   const summaryOverlayEl = document.getElementById('summaryOverlay');
@@ -1917,6 +1966,73 @@
     }
   });
 
+  // ---- one-time welcome scene, played once before Day 1 ----
+
+  // builds the whole welcome passage out of per-character <span>s (like
+  // appendAnimatedChars elsewhere) but on its own explicit timeline -
+  // each line can set its own per-character typing speed and the gap
+  // held before it starts - so the title types slower and more
+  // deliberately than the body text, with real pauses between
+  // paragraphs, rather than one flat left-to-right reveal.
+  function typeIntroText() {
+    introLinesEl.textContent = "";
+    let t = 0;
+
+    function addLine(text, { className = "intro-line", charMs = 24, gapBefore = 220 } = {}) {
+      t += gapBefore;
+      const lineEl = document.createElement("div");
+      lineEl.className = className;
+      for (const ch of text) {
+        const span = document.createElement("span");
+        span.className = "char-in";
+        span.textContent = ch === " " ? " " : ch;
+        span.style.animationDelay = t + "ms";
+        t += charMs;
+        lineEl.append(span);
+      }
+      introLinesEl.append(lineEl);
+    }
+
+    addLine("Worder", { className: "intro-line intro-title", charMs: 95, gapBefore: 300 });
+    addLine("Welcome to your new job", { gapBefore: 450 });
+    addLine("as the town’s new barista,");
+    addLine("Serve up local customers");
+    addLine("Hot and refreshing words");
+    addLine("Bring back the shop to its former glory!", { gapBefore: 500 });
+    addLine("I love you Pea", { className: "intro-line intro-gap", gapBefore: 600 });
+    addLine("xxx", { className: "intro-line intro-signature", gapBefore: 150, charMs: 160 });
+
+    return t; // total ms until the last character has appeared
+  }
+
+  // plays the welcome scene once: fades in, types itself out, holds a
+  // moment, fades out, then calls back into the normal day-1 flow.
+  // Tapping/clicking or pressing Enter/Space skips straight to the end.
+  function playIntroScene(onDone) {
+    const typingMs = typeIntroText();
+    introOverlayEl.classList.add('visible');
+
+    let finished = false;
+    let holdTimeout = null;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      clearTimeout(holdTimeout);
+      introOverlayEl.removeEventListener('pointerdown', onSkip);
+      document.removeEventListener('keydown', onKeySkip);
+      introOverlayEl.classList.remove('visible');
+      setTimeout(onDone, 750);
+    }
+    function onSkip() { hapticTap(); finish(); }
+    function onKeySkip(e) {
+      if (e.key === "Enter" || e.key === " ") finish();
+    }
+    introOverlayEl.addEventListener('pointerdown', onSkip);
+    document.addEventListener('keydown', onKeySkip);
+
+    holdTimeout = setTimeout(finish, typingMs + 2600);
+  }
+
   // ---- day structure: intro card -> 2 minutes of orders -> recap -> repeat ----
 
   function startDayIntro(n) {
@@ -2063,7 +2179,7 @@
     document.addEventListener('keydown', onKeyAdvance);
   }
 
-  startDayIntro(dayNumber);
+  playIntroScene(() => startDayIntro(dayNumber));
 })();
 </script>
 
