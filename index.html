@@ -299,17 +299,11 @@
     display: none;
   }
   .order-ticket .allergy-line.visible { display: block; }
-  /* allergy warning: still the inverted chip every highlighted letter
-     gets, but textured and dashed-outlined to read as "careful" -
-     strictly 1-bit, no red */
+  /* allergy warning: the one deliberate color break in the game - red
+     reads instantly as "danger" in a way no 1-bit pattern quite does */
   .order-ticket .letters.allergic {
-    background-color: var(--fg);
-    background-image: radial-gradient(var(--bg) 1px, transparent 1px);
-    background-size: 6px 6px;
-    background-position: 1px 1px;
-    color: var(--bg);
-    outline: 1px dashed var(--fg);
-    outline-offset: 2px;
+    background: #a30000;
+    color: #fff;
   }
 
   /* each character of a fresh order's text (see appendAnimatedChars)
