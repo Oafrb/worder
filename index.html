@@ -571,13 +571,6 @@
     letter-spacing: 3px;
     margin-bottom: calc(var(--px) * 1.5);
   }
-  .scene-sub {
-    font-size: 0.6em;
-    letter-spacing: 1px;
-    line-height: 1.8;
-    opacity: 0.8;
-  }
-
   .summary-overlay .scene-day {
     font-size: 0.95em;
   }
@@ -621,7 +614,8 @@
     justify-content: center;
   }
   @keyframes blink-text {
-    50% { opacity: 0.25; }
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.55; transform: scale(1.04); }
   }
 
   /* little pixel coin: an 8x8 hand-drawn sprite (chunky filled disc
@@ -662,7 +656,7 @@
       calc(100% - var(--notch)) 100%, var(--notch) 100%,
       0 calc(100% - var(--notch)), 0 var(--notch)
     );
-    animation: blink-text 1.3s steps(1) infinite;
+    animation: blink-text 1.8s ease-in-out infinite;
   }
   .scene-go-btn:active {
     background: var(--bg);
@@ -1068,7 +1062,6 @@
 <!-- day-start title card: black, fades in "DAY n", waits for GO -->
 <div class="scene-overlay" id="sceneOverlay">
   <div class="scene-day" id="sceneDayText">DAY 1</div>
-  <div class="scene-sub">COMPLETE CUSTOMERS' ORDERS</div>
   <button type="button" class="scene-go-btn" id="sceneGoBtn">GO</button>
 </div>
 
