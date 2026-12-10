@@ -556,6 +556,20 @@
     transition: background 0.03s linear, color 0.03s linear;
     position: relative;
     z-index: 1;
+    /* clip every key to the notched pixel-art keycap silhouette from
+       the "Pixel Keys x16" asset pack - derived as the pixel-union of
+       opaque alpha across that pack's single-letter tiles (so the
+       recessed inner "label plate" common to all of them survives,
+       but no individual letter's hole leaks through). Everything else
+       about the key - its own background/pattern, border, label text,
+       pressed state - is still drawn entirely by this game's own CSS;
+       the pack only supplies the outer shape. */
+    -webkit-mask-image: url('assets/key_mask_single.png');
+    mask-image: url('assets/key_mask_single.png');
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
   }
   .key-label {
     display: inline-block;
@@ -599,6 +613,11 @@
   .key.backspace, .key.enter {
     background: var(--fg);
     color: var(--bg);
+    /* these two are double-wide, so they get the pack's double-wide
+       cap silhouette (unioned the same way across its Shift/Tab/Caps/
+       Enter/Backspace tiles) instead of the single-key one */
+    -webkit-mask-image: url('assets/key_mask_double.png');
+    mask-image: url('assets/key_mask_double.png');
   }
   .key.backspace:active, .key.enter:active,
   .key.backspace.pressed, .key.enter.pressed {
@@ -864,8 +883,9 @@
     height: 0.85em;
   }
 
-  /* shared GO button for the day-intro and day-end scenes: the player
-     must press it (or Enter) to move on, nothing advances on its own */
+  /* shared GO button for the day-intro, shop and day-end scenes: the
+     player must press it (or Enter) to move on, nothing advances on
+     its own */
   .scene-go-btn {
     margin-top: calc(var(--px) * 1.75);
     padding: 12px 40px;
@@ -882,6 +902,11 @@
       calc(100% - var(--notch)) 100%, var(--notch) 100%,
       0 calc(100% - var(--notch)), 0 var(--notch)
     );
+  }
+  /* only the very first "start the day" GO button gently blinks to
+     draw the eye - the shop's and the day-end recap's GO buttons stay
+     solid, since dimming them read as if they'd gone disabled/greyed */
+  #sceneGoBtn {
     animation: blink-text 1.8s ease-in-out infinite;
   }
   .scene-go-btn:active {
