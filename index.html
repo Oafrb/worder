@@ -1840,6 +1840,48 @@
     }
   }
 
+  // --- click sound effect ---
+  // synthesized in-browser (a short square-wave blip) rather than an
+  // audio file - fits the 1-bit pixel-art aesthetic, needs no asset to
+  // load or license, and is trivial to keep in sync with the mute
+  // toggle. Browsers require a user gesture before audio can actually
+  // play, so the AudioContext is created lazily on the first key press
+  // rather than at page load (creating it earlier would either be
+  // blocked or start suspended, depending on the browser).
+  let audioCtx = null;
+  function playClickSound(kind) {
+    if (isMuted) return;
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return; // no Web Audio support here - just skip the sound
+      audioCtx = new Ctx();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    // backspace and enter/GO each get their own pitch so every key
+    // reads as a slightly different action by ear, not just by look -
+    // a plain letter is the brightest/most frequent sound, backspace
+    // is the lowest ("undoing"), enter is the highest ("confirming")
+    osc.frequency.value = kind === 'backspace' ? 220 : kind === 'enter' ? 660 : 440;
+    // a fast attack and very quick decay reads as a short tick/click,
+    // not a sustained tone or beep
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.12, now + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.06);
+  }
+  function keySoundKind(target) {
+    if (target.dataset.action === 'enter') return 'enter';
+    if (target.dataset.action === 'backspace') return 'backspace';
+    return 'letter';
+  }
+
   function runKeyAction(target) {
     if (isPaused) return;
     if (target.dataset.action === 'enter') submit();
@@ -1855,6 +1897,7 @@
     if (!target) return;
     flashKey(target);
     hapticTap();
+    playClickSound(keySoundKind(target));
     runKeyAction(target);
   });
 
@@ -2609,11 +2652,12 @@
   document.addEventListener('keydown', (e) => {
     if (locked || isPaused) return;
     const key = e.key;
-    if (key === "Enter") { e.preventDefault(); flashKey(enterKeyEl); submit(); }
-    else if (key === "Backspace") { e.preventDefault(); flashKey(backspaceKeyEl); backspace(); }
+    if (key === "Enter") { e.preventDefault(); flashKey(enterKeyEl); playClickSound('enter'); submit(); }
+    else if (key === "Backspace") { e.preventDefault(); flashKey(backspaceKeyEl); playClickSound('backspace'); backspace(); }
     else if (/^[a-zA-Z]$/.test(key)) {
       const lower = key.toLowerCase();
       flashKey(keyElsByLetter[lower]);
+      playClickSound('letter');
       addLetter(lower);
     }
   });
