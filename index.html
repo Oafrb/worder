@@ -599,7 +599,14 @@
      up rather than a generic rectangle flashing behind it */
   .key:active .pixel-glyph,
   .key.pressed .pixel-glyph {
-    transform: scale(1.3);
+    /* !important because the day-start entrance animation on
+       .key-label (below) keeps "holding" its own final transform
+       value forever once it finishes (animation-fill-mode: both),
+       which otherwise silently wins over this rule's transform even
+       though this selector is more specific - CSS animations output
+       beats a plain, non-!important declaration regardless of
+       specificity */
+    transform: scale(1.3) !important;
     filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.95))
       drop-shadow(0 0 6px rgba(255, 255, 255, 0.65));
     transition: transform 0.025s ease-out, filter 0.025s ease-out;
