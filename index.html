@@ -402,6 +402,12 @@
     justify-content: flex-start;
     gap: 2px;
   }
+  /* only rush orders are timed - a normal order's bar is removed
+     entirely rather than just emptied/frozen, so there's no dead
+     countdown-shaped UI sitting there when nothing is counting down */
+  .timer-bar.timer-hidden {
+    display: none;
+  }
   .timer-square {
     /* squares divide the bar's full width evenly (flex-grow, not a
        fixed px width) so a full timer always reaches the bar's right
@@ -1770,7 +1776,7 @@
   let dayTimerInterval = null;
   let servedWordsThisDay = [];
   let failedOrdersThisDay = 0;
-  const COINS_PER_FAIL = 5;
+  const COINS_PER_FAIL = 2;
   let gamePhase = 'intro'; // 'intro' | 'playing' | 'summary'
 
   const TOTAL_SQUARES = 20;
@@ -2189,11 +2195,17 @@
     setAllergyText(forbiddenLetters);
     setMinLengthText(minWordLength);
 
-    maxTime = isRushOrder ? Math.round(20000 / 2) : 20000; // rush: half the usual time, not a third - a third felt too brutal
-    timeLeft = maxTime;
+    // only rush orders are timed now - a normal order gives the player
+    // as long as they need, the bar is hidden entirely and nothing is
+    // ticking in the background to auto-fail it
     clearInterval(timerInterval);
-    resetTimerSquares();
-    timerInterval = setInterval(tick, 100);
+    timerBar.classList.toggle('timer-hidden', !isRushOrder);
+    if (isRushOrder) {
+      maxTime = Math.round(20000 / 2); // half the usual time, not a third - a third felt too brutal
+      timeLeft = maxTime;
+      resetTimerSquares();
+      timerInterval = setInterval(tick, 100);
+    }
   }
 
   function tick() {
