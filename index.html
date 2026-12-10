@@ -1492,6 +1492,34 @@
 
 <script>
 (function() {
+  // --- word dictionary (for checking a submitted word is a real word) ---
+  // Loaded as one newline-separated text file rather than JSON: no quote/
+  // comma overhead per word, so it's the smallest plain-text shape for
+  // ~172k words (~1.7MB raw, ~450KB as the gzip/brotli every static host
+  // here already serves text as - this fetch costs one small compressed
+  // download, not 1.7MB over the wire). Parsed once into a Set, so every
+  // lookup during play afterwards is O(1) and effectively free - there is
+  // no per-keystroke or per-submit cost, only a single one-time setup
+  // cost paid in the background while the player is still on the title/
+  // day-intro screen, well before they can finish typing a word.
+  let dictionary = null;
+  const dictionaryReady = fetch('assets/words.txt')
+    .then(res => res.text())
+    .then(text => {
+      dictionary = new Set(text.split('\n'));
+    })
+    .catch(() => {
+      // offline/blocked fetch: fall back to not checking real-words at
+      // all (dictionary stays null) rather than soft-locking the game
+    });
+
+  // true/false once the dictionary is ready; while it's still loading we
+  // don't penalize the player for our own load time, so an unverified
+  // word is allowed through rather than blocked or auto-failed
+  function isRealWord(word) {
+    return dictionary ? dictionary.has(word) : true;
+  }
+
   const rows = [
     "q w e r t y u i o p".split(" "),
     "a s d f g h j k l".split(" "),
@@ -2218,7 +2246,7 @@
     );
     const brokeAllergy = forbiddenLetters.some(l => word.includes(l));
     const meetsMinLength = !minWordLength || word.length >= minWordLength;
-    if (hasAll && !brokeAllergy && meetsMinLength) {
+    if (hasAll && !brokeAllergy && meetsMinLength && isRealWord(word)) {
       successOrder(word);
     } else {
       failOrder(word);
