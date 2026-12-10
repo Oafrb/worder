@@ -570,8 +570,7 @@
     animation: text-pop-in 0.5s ease-out 0.1s both;
   }
   .game-content:not(.hidden) .customer-portrait,
-  .game-content:not(.hidden) .order-ticket,
-  .game-content:not(.hidden) .keyboard {
+  .game-content:not(.hidden) .order-ticket {
     animation: box-pop-in 0.45s ease-out both;
   }
   .game-content:not(.hidden) .order-ticket .label,
@@ -581,8 +580,15 @@
   .game-content:not(.hidden) .midsection {
     animation: text-pop-in 0.5s ease-out 0.22s both;
   }
+  /* the keyboard waits for the whole order screen above to land
+     (portrait + ticket pop, then its text settles) before it pops
+     in itself - a clear two-beat "order screen, then keyboard"
+     sequence rather than everything arriving at once */
+  .game-content:not(.hidden) .keyboard {
+    animation: box-pop-in 0.45s ease-out 0.65s both;
+  }
   .game-content:not(.hidden) .key-label {
-    animation: text-pop-in 0.4s ease-out 0.3s both;
+    animation: text-pop-in 0.4s ease-out 0.85s both;
   }
 
   /* full-screen black title cards: the day intro and the day-end recap */
