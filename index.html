@@ -36,12 +36,9 @@
     --bg: #000000;
     --fg: #ffffff;
     --notch: 6px;            /* corner notch size for stepped pixel edges */
-    --bronze: #b8743a;       /* the three deliberate color breaks: */
-    --silver: #cdd3d8;       /* purchased-letter decoration tiers, */
-    --gold: #e0b94d;         /* bought in order - bronze, then silver, then gold */
-    --warn: #ff9f1c;         /* "this key is broken, restore it first" accent -
-                                 bright orange, not red: red reads as near-black
-                                 on this black background and was unreadable */
+    /* strictly 1-bit: every tier/state below is told apart by pattern
+       and value (dither density, hatching, solid invert) alone, never
+       by hue - pure var(--bg)/var(--fg), no color anywhere in the game */
   }
   * {
     box-sizing: border-box;
@@ -302,9 +299,17 @@
     display: none;
   }
   .order-ticket .allergy-line.visible { display: block; }
+  /* allergy warning: still the inverted chip every highlighted letter
+     gets, but textured and dashed-outlined to read as "careful" -
+     strictly 1-bit, no red */
   .order-ticket .letters.allergic {
-    background: #a30000;
-    color: #fff;
+    background-color: var(--fg);
+    background-image: radial-gradient(var(--bg) 1px, transparent 1px);
+    background-size: 6px 6px;
+    background-position: 1px 1px;
+    color: var(--bg);
+    outline: 1px dashed var(--fg);
+    outline-offset: 2px;
   }
 
   /* each character of a fresh order's text (see appendAnimatedChars)
@@ -414,10 +419,13 @@
     animation: letter-split-fade 0.7s ease-in both;
     animation-delay: var(--delay);
   }
+  /* a flash-invert (never a color) reads as the "wrong" jolt, strictly
+     1-bit throughout */
   @keyframes letter-split-fade {
-    0%   { transform: translate(0, 0); opacity: 1; color: var(--fg); }
-    55%  { color: #a30000; }
-    100% { transform: translate(calc(var(--dir) * 32px), 10px); opacity: 0; color: #5a0000; }
+    0%   { transform: translate(0, 0); opacity: 1; filter: invert(0); }
+    20%  { filter: invert(1); }
+    40%  { filter: invert(0); }
+    100% { transform: translate(calc(var(--dir) * 32px), 10px); opacity: 0; filter: invert(0); }
   }
 
   .feedback {
@@ -440,7 +448,14 @@
     animation: feedback-pop-in 0.3s ease-out both;
   }
   .feedback.success-pop { color: var(--fg); }
-  .feedback.fail-pop { color: #a30000; }
+  /* a miss gets a stamped, inverted label instead of a color change -
+     the same "watch out" inversion language as everything else here */
+  .feedback.fail-pop {
+    display: inline-block;
+    background: var(--fg);
+    color: var(--bg);
+    padding: 2px 12px;
+  }
   @keyframes feedback-pop-in {
     0%   { opacity: 0; transform: translateY(6px) scale(0.8); }
     60%  { opacity: 1; transform: translateY(-2px) scale(1.1); }
@@ -749,11 +764,40 @@
     padding-top: calc(var(--px) * 1.75);
     padding-bottom: calc(var(--px) * 1.5 + env(safe-area-inset-bottom));
   }
+  /* a faint hand-dotted wallpaper behind the whole shop so it reads as
+     a little stall/counter rather than a flat void - still strictly
+     two colors, just a very sparse dither sitting behind everything */
+  .shop-overlay::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1.2px, transparent 1.2px);
+    background-size: 16px 16px;
+  }
+  .shop-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+  .shop-header .pixel-icon {
+    opacity: 0.75;
+  }
   .shop-sub {
     font-size: 0.6em;
     letter-spacing: 1px;
     margin-bottom: calc(var(--px) * 1.1);
     opacity: 1;
+  }
+  .shop-sub::after {
+    content: "■ ▪ ■ ▪ ■";
+    display: block;
+    margin-top: 10px;
+    font-size: 0.85em;
+    letter-spacing: 6px;
+    opacity: 0.5;
   }
   .shop-grid {
     display: grid;
@@ -814,77 +858,105 @@
     background: var(--fg);
     color: var(--bg);
   }
+  /* tiers are told apart by dither density, not hue - the card gets
+     visibly "brighter"/busier the further it's upgraded, like a charge
+     meter: untouched is a plain faint card, bronze adds a sparse pixel
+     dither, silver a tighter crosshatch, and gold flips the whole card
+     to solid white - strictly two colors throughout */
   .shop-letter.bronze {
-    background: var(--bronze);
-    color: #321c08;
-    border-color: var(--bronze);
+    background-color: var(--bg);
+    background-image: radial-gradient(rgba(255, 255, 255, 0.9) 1.1px, transparent 1.1px);
+    background-size: 7px 7px;
+    background-position: 2px 2px;
   }
   .shop-letter.silver {
-    background: var(--silver);
-    color: #22282c;
-    border-color: var(--silver);
+    background-color: var(--bg);
+    background-image: repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.9) 0, rgba(255, 255, 255, 0.9) 1.5px,
+      transparent 1.5px, transparent 5px
+    );
+    border-width: 4px;
   }
   .shop-letter.gold {
-    background: var(--gold);
-    color: #3a2a00;
-    border-color: var(--gold);
+    background-color: var(--fg);
+    background-image: radial-gradient(rgba(0, 0, 0, 0.16) 1.3px, transparent 1.3px);
+    background-size: 6px 6px;
+    color: var(--bg);
+    border-width: 4px;
   }
   .shop-letter:disabled {
     cursor: default;
   }
   .shop-letter.unaffordable {
-    opacity: 0.6;
+    opacity: 0.55;
   }
 
-  /* a chunky top tab in the NEXT tier's color - a visual "this is what
-     you're upgrading toward" preview. Never shown on a broken (missing)
-     key, since that has to be restored before it can tier up, and never
-     on a maxed gold key, since there's nowhere left to go */
+  /* a chunky top tab previewing the NEXT tier, brighter the closer it
+     is to maxed - a glance at the tab alone tells you how far off the
+     next upgrade is. Never shown on a broken (missing) key, since that
+     has to be restored before it can tier up, and never on a maxed
+     gold key, since there's nowhere left to go */
   .shop-letter:not(.missing)::before {
     content: "";
     position: absolute;
-    top: -3px;
+    top: -4px;
     left: 18%;
     width: 64%;
-    height: 6px;
+    height: 7px;
+    border: 1px solid var(--bg);
   }
   .shop-letter:not(.missing):not(.bronze):not(.silver):not(.gold)::before {
-    background: var(--bronze);
+    background: rgba(255, 255, 255, 0.4);
   }
   .shop-letter.bronze:not(.silver):not(.gold)::before {
-    background: var(--silver);
+    background: rgba(255, 255, 255, 0.7);
   }
   .shop-letter.silver:not(.gold)::before {
-    background: var(--gold);
+    background: var(--fg);
   }
 
-  /* a key not yet bought back: thick dashed warning-orange border marks
-     it as "broken" - unmistakably different from a merely unaffordable
-     upgrade, which keeps the plain/tier look and a solid border */
+  /* a key not yet bought back: dashed border + a hard 1-bit hazard-
+     stripe fill marks it as "broken", unmistakably different from a
+     merely unaffordable upgrade (which keeps a plain card and solid
+     border) - no orange, just the oldest "watch out" pattern there is */
   .shop-letter.missing {
-    background: rgba(255, 159, 28, 0.12);
+    background-color: var(--bg);
+    background-image: repeating-linear-gradient(
+      135deg,
+      var(--fg) 0, var(--fg) 4px,
+      transparent 4px, transparent 11px
+    );
     border-style: dashed;
-    border-color: var(--warn);
-    color: var(--warn);
   }
-  .shop-letter.missing .shop-letter-ch {
-    opacity: 0.75;
-  }
-  .shop-letter.missing .shop-letter-action-text,
+  .shop-letter.missing .shop-letter-ch,
+  .shop-letter.missing .shop-letter-action,
   .shop-letter.missing .shop-letter-price {
-    color: var(--warn);
-    opacity: 1;
+    background: var(--bg);
+    padding: 1px 4px;
   }
   .shop-letter.missing:active:not(:disabled) {
-    background: var(--warn);
-    border-color: var(--warn);
+    background-color: var(--fg);
     color: var(--bg);
+  }
+  .shop-letter.missing:active:not(:disabled) .shop-letter-ch,
+  .shop-letter.missing:active:not(:disabled) .shop-letter-action,
+  .shop-letter.missing:active:not(:disabled) .shop-letter-price {
+    background: var(--fg);
   }
 
   /* maxed-out gold key: nothing left to buy, shown with a sparkle
-     instead of a price */
+     instead of a price, and a slow twinkle so the "finished" card
+     still has a pulse of life instead of just sitting there inert */
   .shop-letter.gold:disabled {
     opacity: 1;
+  }
+  .shop-letter.gold:disabled .pixel-icon-star {
+    animation: sparkle-twinkle 1.8s ease-in-out infinite;
+  }
+  @keyframes sparkle-twinkle {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.85); }
   }
 
   /* tiny hand-drawn 1-bit pixel icons, built from a single 2x2px box
@@ -949,47 +1021,76 @@
       8px 14px 0 0 currentColor,
       8px 16px 0 0 currentColor;
   }
-  .shop-letter.missing .pixel-icon-plus { color: var(--warn); }
-  .shop-letter:not(.missing):not(.bronze):not(.silver):not(.gold) .pixel-icon-arrow { color: var(--bronze); }
-  .shop-letter.bronze:not(.silver):not(.gold) .pixel-icon-arrow { color: var(--silver); }
-  .shop-letter.silver:not(.gold) .pixel-icon-arrow { color: var(--gold); }
+  /* a little side-on key silhouette - purely decorative, flanking the
+     shop's own title */
+  .pixel-icon-key::before {
+    box-shadow:
+      2px 0px 0 0 currentColor, 4px 0px 0 0 currentColor,
+      0px 2px 0 0 currentColor, 6px 2px 0 0 currentColor,
+      0px 4px 0 0 currentColor, 6px 4px 0 0 currentColor,
+      2px 6px 0 0 currentColor, 4px 6px 0 0 currentColor, 8px 6px 0 0 currentColor,
+        10px 6px 0 0 currentColor, 12px 6px 0 0 currentColor, 14px 6px 0 0 currentColor,
+      8px 8px 0 0 currentColor, 12px 8px 0 0 currentColor,
+      8px 10px 0 0 currentColor, 12px 10px 0 0 currentColor;
+  }
+  /* icon color follows currentColor from the card's own tier color above
+     (so it flips to black automatically on the inverted gold card) -
+     no per-tier override needed now that none of this is hue-based */
 
   /* a purchased letter's decoration tier stays on the real keyboard
      forever - bronze, then silver, then gold, each strictly after the
      last */
+  /* same monochrome-tier language as the shop: dither density marks
+     bronze/silver, a full invert marks gold - no hue, just pattern,
+     matching the shop cards these grew from */
   .key.bronze {
-    background: var(--bronze);
-    color: #321c08;
-    box-shadow: inset 0 0 0 2px rgba(50, 28, 8, 0.45);
+    background-color: var(--bg);
+    background-image: radial-gradient(rgba(255, 255, 255, 0.9) 1px, transparent 1px);
+    background-size: 6px 6px;
+    background-position: 2px 2px;
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.3);
   }
   .key.bronze::after { background: rgba(255, 255, 255, 0.55); }
   .key.bronze:active, .key.bronze.pressed {
-    background: #321c08;
-    color: var(--bronze);
+    background-color: var(--fg);
+    background-image: none;
+    color: var(--bg);
   }
 
   .key.silver {
-    background: var(--silver);
-    color: #22282c;
-    box-shadow: inset 0 0 0 2px rgba(34, 40, 44, 0.4);
+    background-color: var(--bg);
+    background-image: repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.9) 0, rgba(255, 255, 255, 0.9) 1.5px,
+      transparent 1.5px, transparent 5px
+    );
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.5);
   }
   .key.silver::after { background: rgba(255, 255, 255, 0.7); }
   .key.silver:active, .key.silver.pressed {
-    background: #22282c;
-    color: var(--silver);
+    background-color: var(--fg);
+    background-image: none;
+    color: var(--bg);
   }
 
   .key.gold {
-    background: var(--gold);
-    color: #3a2a00;
-    box-shadow: inset 0 0 0 2px rgba(58, 42, 0, 0.45);
+    background-color: var(--fg);
+    background-image: radial-gradient(rgba(0, 0, 0, 0.18) 1px, transparent 1px);
+    background-size: 5px 5px;
+    color: var(--bg);
+    box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.35);
   }
   .key.gold::after {
-    background: rgba(255, 255, 255, 0.55);
+    background: rgba(0, 0, 0, 0.3);
+    border-color: var(--bg);
   }
   .key.gold:active, .key.gold.pressed {
-    background: #3a2a00;
-    color: var(--gold);
+    background-color: var(--bg);
+    background-image: none;
+    color: var(--fg);
+  }
+  .key.gold:active::after, .key.gold.pressed::after {
+    border-color: var(--fg);
   }
 
   /* a key that hasn't been bought back yet: dead and faded, same
@@ -1123,7 +1224,11 @@
 
 <!-- shop: spend wallet coins to turn on-screen keyboard letters gold -->
 <div class="scene-overlay shop-overlay" id="shopOverlay">
-  <div class="scene-day">SHOP</div>
+  <div class="shop-header">
+    <span class="pixel-icon pixel-icon-key" aria-hidden="true"></span>
+    <div class="scene-day">SHOP</div>
+    <span class="pixel-icon pixel-icon-key" aria-hidden="true" style="transform: scaleX(-1);"></span>
+  </div>
   <div class="shop-sub">RESTORE BROKEN KEYS, THEN UPGRADE THEM</div>
   <div class="summary-wallet"><span id="shopBalance">0</span><span class="coin-icon"></span></div>
   <div class="shop-grid" id="shopGrid"></div>
