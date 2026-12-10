@@ -1081,33 +1081,18 @@
     background: var(--fg);
     color: var(--bg);
   }
-  /* tiers are told apart by dither density, not hue - the card gets
-     visibly "brighter"/busier the further it's upgraded, like a charge
-     meter: untouched is a plain faint card, bronze adds a sparse pixel
-     dither, silver a tighter crosshatch, and gold flips the whole card
-     to solid white - strictly two colors throughout */
-  .shop-letter.bronze {
-    background-color: var(--bg);
-    background-image: radial-gradient(rgba(255, 255, 255, 0.9) 1.1px, transparent 1.1px);
-    background-size: 7px 7px;
-    background-position: 2px 2px;
-  }
+  /* tiers are told apart by the big letter's own colour alone - the
+     card's background and border stay exactly the same as an
+     untouched key, no pattern or fill change */
   .shop-letter.silver {
-    background-color: var(--bg);
-    background-image: repeating-linear-gradient(
-      45deg,
-      rgba(255, 255, 255, 0.9) 0, rgba(255, 255, 255, 0.9) 1.5px,
-      transparent 1.5px, transparent 5px
-    );
     border-width: 4px;
   }
   .shop-letter.gold {
-    background-color: var(--fg);
-    background-image: radial-gradient(rgba(0, 0, 0, 0.16) 1.3px, transparent 1.3px);
-    background-size: 6px 6px;
-    color: var(--bg);
     border-width: 4px;
   }
+  .shop-letter.bronze .shop-letter-ch { color: #cd7f32; }
+  .shop-letter.silver .shop-letter-ch { color: #d7d7d7; }
+  .shop-letter.gold .shop-letter-ch { color: #ffd700; }
   .shop-letter:disabled {
     cursor: default;
   }
