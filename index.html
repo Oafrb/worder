@@ -556,23 +556,29 @@
     transition: background 0.03s linear, color 0.03s linear;
     position: relative;
     z-index: 1;
-    /* clip every key to the notched pixel-art keycap silhouette from
-       the "Pixel Keys x16" asset pack - derived as the pixel-union of
-       opaque alpha across that pack's single-letter tiles (so the
-       recessed inner "label plate" common to all of them survives,
-       but no individual letter's hole leaks through). Everything else
-       about the key - its own background/pattern, border, label text,
-       pressed state - is still drawn entirely by this game's own CSS;
-       the pack only supplies the outer shape. */
-    -webkit-mask-image: url('assets/key_mask_single.png');
-    mask-image: url('assets/key_mask_single.png');
+  }
+  .key-label {
+    display: inline-block;
+  }
+  /* the letter itself is the actual glyph artwork from the "Pixel
+     Keys x16" pack (one real tile per key, set inline per-letter in
+     JS as a mask) recolored with currentColor - so it always matches
+     whatever color this key's text would otherwise be (plain white,
+     flipped on press, tinted by a bronze/silver/gold tier) without
+     this needing to know about any of those states itself. The key's
+     own box - border, background, tier pattern, pressed swap - is
+     entirely untouched, exactly as it was before this pack existed. */
+  .key-label.pixel-glyph {
+    width: 62%;
+    aspect-ratio: 1 / 1;
+    background-color: currentColor;
     -webkit-mask-size: 100% 100%;
     mask-size: 100% 100%;
     -webkit-mask-repeat: no-repeat;
     mask-repeat: no-repeat;
-  }
-  .key-label {
-    display: inline-block;
+    -webkit-mask-position: center;
+    mask-position: center;
+    image-rendering: pixelated;
   }
   .key:active,
   .key.pressed {
@@ -613,11 +619,6 @@
   .key.backspace, .key.enter {
     background: var(--fg);
     color: var(--bg);
-    /* these two are double-wide, so they get the pack's double-wide
-       cap silhouette (unioned the same way across its Shift/Tab/Caps/
-       Enter/Backspace tiles) instead of the single-key one */
-    -webkit-mask-image: url('assets/key_mask_double.png');
-    mask-image: url('assets/key_mask_double.png');
   }
   .key.backspace:active, .key.enter:active,
   .key.backspace.pressed, .key.enter.pressed {
@@ -1500,7 +1501,19 @@
       keyEl.className = 'key';
       const keyLabelEl = document.createElement('span');
       keyLabelEl.className = 'key-label';
-      keyLabelEl.textContent = k === "ENTER" ? "GO" : (k === "⌫" ? "<" : k);
+      if (k === "ENTER") {
+        keyLabelEl.textContent = "GO";
+      } else if (k === "⌫") {
+        keyLabelEl.textContent = "<";
+      } else {
+        // a real letter key: render the actual glyph tile from the
+        // Pixel Keys x16 pack (assets/keys/pxkw_<letter>.png) instead
+        // of our own font - masked so it still picks up this key's
+        // normal color (plain / pressed / tier-tinted)
+        keyLabelEl.classList.add('pixel-glyph');
+        keyLabelEl.style.webkitMaskImage = `url('assets/keys/pxkw_${k}.png')`;
+        keyLabelEl.style.maskImage = `url('assets/keys/pxkw_${k}.png')`;
+      }
       keyEl.appendChild(keyLabelEl);
       if (k === "ENTER") { keyEl.classList.add('enter'); keyEl.dataset.action = 'enter'; enterKeyEl = keyEl; }
       else if (k === "⌫") { keyEl.classList.add('backspace'); keyEl.dataset.action = 'backspace'; backspaceKeyEl = keyEl; }
