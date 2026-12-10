@@ -151,17 +151,23 @@
     z-index: 1;
   }
 
-  /* generic chunky pixel border with stepped (notched) corners */
+  /* the box's own frame, from the pixel-art corner/edge tile the user
+     supplied (assets/frame.png, a 32x32 tile: an 8px corner ornament
+     on each side with a plain double pinstripe line in between). CSS
+     9-slices it with border-image so the same small tile stretches
+     cleanly to any box size - the corner ornament stays crisp while
+     only the straight edge between corners stretches/repeats. */
   .pixel-box {
     background: var(--bg);
-    border: calc(var(--px) * 0.8) solid var(--fg);
-    border-radius: 0;
-    clip-path: polygon(
-      var(--notch) 0, calc(100% - var(--notch)) 0,
-      100% var(--notch), 100% calc(100% - var(--notch)),
-      calc(100% - var(--notch)) 100%, var(--notch) 100%,
-      0 calc(100% - var(--notch)), 0 var(--notch)
-    );
+    border-style: solid;
+    /* same thickness as before (var(--px) * 0.8 = 8px at the default
+       --px) - which happens to be a 1:1 match for the source tile's
+       own 8px corner ornament, so it renders pixel-perfect crisp */
+    border-width: calc(var(--px) * 0.8);
+    border-image-source: url('assets/frame.png');
+    border-image-slice: 8;
+    border-image-repeat: round;
+    image-rendering: pixelated;
   }
 
   h1 {
@@ -1001,14 +1007,15 @@
        it - this was the main "can't see anything" culprit */
     background: rgba(255, 255, 255, 0.08);
     color: var(--fg);
-    border: 3px solid var(--fg);
+    /* same uploaded pixel-art corner/edge tile as .pixel-box, just a
+       touch thinner since these cards are much smaller */
+    border-style: solid;
+    border-width: 3px;
+    border-image-source: url('assets/frame.png');
+    border-image-slice: 8;
+    border-image-repeat: round;
+    image-rendering: pixelated;
     cursor: pointer;
-    clip-path: polygon(
-      4px 0, calc(100% - 4px) 0,
-      100% 4px, 100% calc(100% - 4px),
-      calc(100% - 4px) 100%, 4px 100%,
-      0 calc(100% - 4px), 0 4px
-    );
     /* a card's own grid cell is the hard limit - the action row (icon +
        word) never spills past its border or off-screen, however tight
        the column, it shrinks to fit instead */
