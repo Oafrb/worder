@@ -124,6 +124,21 @@
     z-index: -2;
     filter: grayscale(1) contrast(1.35) brightness(0.8);
     pointer-events: none;
+    /* hidden by default rather than always-on: the video plays
+       continuously underneath everything from page load, so without
+       this it would show through during the intro/day-1 scenes
+       whenever a .scene-overlay's own opacity dips mid-fade (two
+       translucent black layers stacked still isn't fully opaque).
+       It only fades in once, right when gameplay actually starts -
+       see .bg-video.visible below and beginDay()'s JS. Before that,
+       every transition (intro -> black -> "DAY 1" -> black) has
+       nothing but solid black underneath it, however the overlays'
+       own fades overlap. */
+    opacity: 0;
+    transition: opacity 1.1s ease-in-out;
+  }
+  .bg-video.visible {
+    opacity: 1;
   }
   /* dark tint over the video, still behind all UI, for readability */
   body::after {
@@ -2513,6 +2528,10 @@
     rushOrderNumber = 1 + Math.floor(Math.random() * 3);
     rushUsedToday = false;
     gameContentEl.classList.remove('hidden');
+    // the background video only ever fades in here, once, the first
+    // time gameplay actually starts - see the .bg-video comment in
+    // the CSS for why it stays hidden through every scene before this
+    if (bgVideo) bgVideo.classList.add('visible');
 
     clearInterval(dayTimerInterval);
     dayTimerInterval = setInterval(() => {
