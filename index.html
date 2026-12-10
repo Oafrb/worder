@@ -1493,7 +1493,7 @@
 
   // swap mouth-closed/mouth-open frames at a quick, lively, slightly
   // randomized pace - so a few customers on screen never fall into
-  // lockstep with each other - but only for the first 2 seconds: after
+  // lockstep with each other - but only for the first 1 second: after
   // that it settles on the mouth-closed frame and holds still, rather
   // than yapping the whole time the order is up. Also stops early, the
   // instant an order resolves (see successOrder/failOrder)
@@ -1510,7 +1510,7 @@
       clearInterval(talkInterval);
       talkInterval = null;
       setCustomerFrame(customer, false); // stick on the first (mouth-closed) frame
-    }, 2000);
+    }, 1000);
   }
 
   function stopTalking(customer) {
