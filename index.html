@@ -36,6 +36,7 @@
     --bg: #000000;
     --fg: #ffffff;
     --notch: 6px;            /* corner notch size for stepped pixel edges */
+    --gold: #e0b94d;         /* the one deliberate color break: purchased letters */
   }
   * {
     box-sizing: border-box;
@@ -546,6 +547,104 @@
     box-shadow: inset 0 0 0 2px var(--fg);
   }
 
+  /* secondary action (SHOP) next to the GO button: outlined, no blink,
+     clearly a lower-priority option than finishing the day */
+  .scene-secondary-btn {
+    margin-top: calc(var(--px) * 0.9);
+    padding: 9px 30px;
+    font-family: inherit;
+    font-size: 0.55em;
+    letter-spacing: 2px;
+    background: var(--bg);
+    color: var(--fg);
+    border: 2px solid var(--fg);
+    cursor: pointer;
+  }
+  .scene-secondary-btn:active {
+    background: var(--fg);
+    color: var(--bg);
+  }
+
+  .summary-wallet {
+    font-size: 0.55em;
+    letter-spacing: 1px;
+    opacity: 0.8;
+    margin-top: 2px;
+    margin-bottom: calc(var(--px) * 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .shop-sub {
+    font-size: 0.55em;
+    letter-spacing: 1px;
+    margin-bottom: calc(var(--px) * 1.25);
+    opacity: 0.85;
+  }
+  .shop-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+    width: 100%;
+    max-width: 420px;
+    max-height: 42vh;
+    overflow-y: auto;
+    margin: calc(var(--px) * 0.5) 0 calc(var(--px) * 1.25);
+    padding: 4px;
+  }
+  .shop-letter {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 8px 2px;
+    font-family: inherit;
+    background: var(--bg);
+    color: var(--fg);
+    border: 2px solid var(--fg);
+    cursor: pointer;
+  }
+  .shop-letter-ch {
+    font-size: 0.75em;
+  }
+  .shop-letter-price {
+    font-size: 0.4em;
+    letter-spacing: 1px;
+    opacity: 0.85;
+  }
+  .shop-letter:active:not(:disabled) {
+    background: var(--fg);
+    color: var(--bg);
+  }
+  .shop-letter.owned {
+    background: var(--gold);
+    color: #3a2a00;
+    border-color: var(--gold);
+  }
+  .shop-letter:disabled {
+    cursor: default;
+  }
+  .shop-letter.unaffordable {
+    opacity: 0.35;
+  }
+
+  /* a purchased gold letter stays gold on the real keyboard forever */
+  .key.gold {
+    background: var(--gold);
+    color: #3a2a00;
+    box-shadow: inset 0 0 0 2px rgba(58, 42, 0, 0.45);
+  }
+  .key.gold::after {
+    background: rgba(255, 255, 255, 0.55);
+  }
+  .key.gold:active, .key.gold.pressed {
+    background: #3a2a00;
+    color: var(--gold);
+  }
+
   /* tighten everything up on phone-width screens so the whole game
      fits without scrolling, keyboard included */
   @media (max-width: 480px) {
@@ -633,7 +732,18 @@
   <div class="summary-count"><span id="summaryWordCount">0</span> ORDERS SERVED</div>
   <div class="summary-list" id="summaryList"></div>
   <div class="summary-coins"><span id="summaryCoinsSign">+</span><span id="summaryCoins">0</span><span class="coin-icon"></span></div>
+  <div class="summary-wallet">WALLET: <span id="summaryWallet">0</span><span class="coin-icon"></span></div>
   <button type="button" class="scene-go-btn" id="summaryGoBtn">GO</button>
+  <button type="button" class="scene-secondary-btn" id="shopBtn">SHOP</button>
+</div>
+
+<!-- shop: spend wallet coins to turn on-screen keyboard letters gold -->
+<div class="scene-overlay shop-overlay" id="shopOverlay">
+  <div class="scene-day">SHOP</div>
+  <div class="shop-sub">BUY GOLD LETTERS FOR YOUR KEYBOARD</div>
+  <div class="summary-wallet"><span id="shopBalance">0</span><span class="coin-icon"></span></div>
+  <div class="shop-grid" id="shopGrid"></div>
+  <button type="button" class="scene-go-btn" id="shopGoBtn">GO</button>
 </div>
 
 <script>
@@ -716,6 +826,58 @@
   const summaryCoinsSignEl = document.getElementById('summaryCoinsSign');
   const sceneGoBtn = document.getElementById('sceneGoBtn');
   const summaryGoBtn = document.getElementById('summaryGoBtn');
+  const summaryWalletEl = document.getElementById('summaryWallet');
+  const shopBtn = document.getElementById('shopBtn');
+  const shopOverlayEl = document.getElementById('shopOverlay');
+  const shopBalanceEl = document.getElementById('shopBalance');
+  const shopGridEl = document.getElementById('shopGrid');
+  const shopGoBtn = document.getElementById('shopGoBtn');
+
+  // the running coin wallet persists across days (spendable in the
+  // shop); goldLetters tracks which on-screen keys have been bought
+  const GOLD_LETTER_PRICE = 15;
+  let walletCoins = 0;
+  const goldLetters = new Set();
+
+  function renderShop() {
+    shopBalanceEl.textContent = walletCoins;
+    shopGridEl.textContent = "";
+    "abcdefghijklmnopqrstuvwxyz".split("").forEach(letter => {
+      const owned = goldLetters.has(letter);
+      const affordable = walletCoins >= GOLD_LETTER_PRICE;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'shop-letter';
+      if (owned) btn.classList.add('owned');
+      if (!owned && !affordable) btn.classList.add('unaffordable');
+      if (owned || !affordable) btn.disabled = true;
+
+      const ch = document.createElement('span');
+      ch.className = 'shop-letter-ch';
+      ch.textContent = letter.toUpperCase();
+
+      const price = document.createElement('span');
+      price.className = 'shop-letter-price';
+      price.textContent = owned ? 'OWNED' : GOLD_LETTER_PRICE + ' ×';
+
+      btn.append(ch, price);
+
+      if (!owned && affordable) {
+        btn.addEventListener('pointerdown', () => {
+          if (goldLetters.has(letter) || walletCoins < GOLD_LETTER_PRICE) return;
+          walletCoins -= GOLD_LETTER_PRICE;
+          goldLetters.add(letter);
+          const keyEl = keyElsByLetter[letter];
+          if (keyEl) keyEl.classList.add('gold');
+          hapticTap();
+          renderShop(); // refresh prices/affordability/owned state
+        });
+      }
+
+      shopGridEl.append(btn);
+    });
+  }
 
   // the background clip can silently pause itself on some mobile browsers
   // (app backgrounded, autoplay throttling, decode hiccups) - watch for it
@@ -1066,26 +1228,46 @@
       summaryListEl.append(row);
     }
 
+    // today's coins settle into the spendable wallet now, so the shop
+    // (opened from this screen) always reflects the up-to-date total
+    walletCoins = Math.max(0, walletCoins + coinTotal);
+    summaryWalletEl.textContent = walletCoins;
+
     summaryOverlayEl.classList.add('visible');
 
-    // waits here until the player presses GO (or Enter) - no auto-advance
+    // waits here until the player presses GO (or Enter) - no auto-advance.
+    // SHOP is a detour: it swaps to the shop overlay without ending the
+    // day, and GO from either screen finishes the day the same way
     let advanced = false;
+    function cleanup() {
+      summaryGoBtn.removeEventListener('pointerdown', advance);
+      shopGoBtn.removeEventListener('pointerdown', advance);
+      shopBtn.removeEventListener('pointerdown', openShop);
+      document.removeEventListener('keydown', onKeyAdvance);
+    }
     function advance() {
       if (advanced) return;
       advanced = true;
+      cleanup();
       hapticTap();
-      summaryGoBtn.removeEventListener('pointerdown', advance);
-      document.removeEventListener('keydown', onKeyAdvance);
-
       summaryOverlayEl.classList.remove('visible');
+      shopOverlayEl.classList.remove('visible');
       dayNumber++;
       setTimeout(() => startDayIntro(dayNumber), 700);
+    }
+    function openShop() {
+      hapticTap();
+      summaryOverlayEl.classList.remove('visible');
+      renderShop();
+      shopOverlayEl.classList.add('visible');
     }
     function onKeyAdvance(e) {
       if (e.key === "Enter") advance();
     }
 
     summaryGoBtn.addEventListener('pointerdown', advance);
+    shopGoBtn.addEventListener('pointerdown', advance);
+    shopBtn.addEventListener('pointerdown', openShop);
     document.addEventListener('keydown', onKeyAdvance);
   }
 
