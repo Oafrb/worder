@@ -2004,18 +2004,46 @@
     return n;
   }
 
-  // pick 1-3 distinct letters, weighted toward fewer - a 3-letter order
-  // should be a rare, more involved ask rather than the norm - and
-  // always toward common letters for fairness. Never a letter whose key
-  // is currently missing, since the player would have no way to type it.
-  function pickRequiredLetters() {
+  // an order's "extra asks" beyond its one baseline required letter -
+  // a second/third letter, an allergy, a repeat-letter clause, a
+  // minimum length - are capped at 2 at once, however late the run
+  // gets, and start out rare: early days lean toward 0 or 1 so a day 1
+  // order reads as "one letter" or "one letter and one allergy" rather
+  // than everything piled on together
+  const MODIFIER_KINDS = ["extraLetters", "allergy", "doubleLetter", "minLength"];
+  function pickModifierCount(day) {
+    let p0, p1;
+    if (day <= 1)       { p0 = 0.55; p1 = 0.40; }
+    else if (day === 2) { p0 = 0.40; p1 = 0.45; }
+    else if (day === 3) { p0 = 0.28; p1 = 0.47; }
+    else                { p0 = 0.18; p1 = 0.46; }
+    const roll = Math.random();
+    if (roll < p0) return 0;
+    if (roll < p0 + p1) return 1;
+    return 2; // never more than 2, whatever the day
+  }
+  function pickActiveModifiers(day) {
+    const count = pickModifierCount(day);
+    const pool = MODIFIER_KINDS.slice();
+    const active = new Set();
+    while (active.size < count && pool.length) {
+      const idx = Math.floor(Math.random() * pool.length);
+      active.add(pool.splice(idx, 1)[0]);
+    }
+    return active;
+  }
+
+  // 1 letter normally; 2 (mostly) or 3 (rarely) only when "extraLetters"
+  // is one of this order's active modifiers. Always toward common
+  // letters for fairness, and never a letter whose key is currently
+  // missing, since the player would have no way to type it.
+  function pickRequiredLetters(active) {
     const common = "aeioustrnlmdcpgbhfy".split("");
     let pool = common.filter(l => !missingLetters.has(l));
     if (pool.length < 3) {
       pool = "abcdefghijklmnopqrstuvwxyz".split("").filter(l => !missingLetters.has(l));
     }
-    const roll = Math.random();
-    const count = roll < 0.5 ? 1 : (roll < 0.85 ? 2 : 3);
+    const count = !active.has("extraLetters") ? 1 : (Math.random() < 0.7 ? 2 : 3);
     const chosen = [];
     while (chosen.length < Math.min(count, pool.length)) {
       const letter = pool[Math.floor(Math.random() * pool.length)];
@@ -2024,19 +2052,18 @@
     return chosen;
   }
 
-  // a rarer clause: one of the required letters must show up twice
-  function pickDoubleLetter(required) {
-    if (Math.random() >= 0.15) return null;
+  // one of the required letters must show up twice - only when this
+  // order's own "doubleLetter" modifier slot was chosen
+  function pickDoubleLetter(active, required) {
+    if (!active.has("doubleLetter")) return null;
     return required[Math.floor(Math.random() * required.length)];
   }
 
-  // 0-2 "I'm allergic to" letters, picked clear of the required ones -
-  // weighted so 2 at once is the rare case, same spirit as the letter
-  // count above
-  function pickForbiddenLetters(required) {
-    const roll = Math.random();
-    const count = roll < 0.55 ? 0 : (roll < 0.88 ? 1 : 2);
-    if (!count) return [];
+  // 1 (mostly) or 2 (rarely) "I'm allergic to" letters, picked clear of
+  // the required ones - only when "allergy" was chosen as a modifier
+  function pickForbiddenLetters(active, required) {
+    if (!active.has("allergy")) return [];
+    const count = Math.random() < 0.8 ? 1 : 2;
     const common = "aeioustrnlmdcpgbhfy".split("");
     const pool = common.filter(l => !required.includes(l));
     const chosen = [];
@@ -2047,11 +2074,11 @@
     return chosen;
   }
 
-  // an occasional "must be at least N letters long" clause, kept
-  // comfortably reachable given however many required/doubled letters
-  // already have to fit in the word
-  function pickMinLength(required, doubled) {
-    if (Math.random() >= 0.22) return null;
+  // "must be at least N letters long" - only when "minLength" was
+  // chosen as a modifier, kept comfortably reachable given however many
+  // required/doubled letters already have to fit in the word
+  function pickMinLength(active, required, doubled) {
+    if (!active.has("minLength")) return null;
     const floor = required.length + (doubled ? 1 : 0) + 1;
     return Math.min(9, floor + Math.floor(Math.random() * 3));
   }
@@ -2071,10 +2098,11 @@
     if (isRushOrder) rushUsedToday = true;
     orderTicketEl.classList.toggle('rush', isRushOrder);
 
-    requiredLetters = pickRequiredLetters();
-    doubleLetter = pickDoubleLetter(requiredLetters);
-    forbiddenLetters = pickForbiddenLetters(requiredLetters);
-    minWordLength = pickMinLength(requiredLetters, doubleLetter);
+    const activeModifiers = pickActiveModifiers(dayNumber);
+    requiredLetters = pickRequiredLetters(activeModifiers);
+    doubleLetter = pickDoubleLetter(activeModifiers, requiredLetters);
+    forbiddenLetters = pickForbiddenLetters(activeModifiers, requiredLetters);
+    minWordLength = pickMinLength(activeModifiers, requiredLetters, doubleLetter);
 
     const baseMultiplier = requiredLetters.length + forbiddenLetters.length
       + (doubleLetter ? 1 : 0) + (minWordLength ? 1 : 0);
