@@ -842,13 +842,22 @@
   }
 
   // reaction word gets stronger the longer the word served was
-  const SUCCESS_REACTIONS = ["NICE", "TASTY", "MMM!", "YUMMY", "WOW!", "AMAZING", "DELICIOUS"];
+  const SUCCESS_REACTIONS = [
+    "NICE", "TASTY", "MMM!", "YUMMY", "WOW!", "AMAZING", "DELICIOUS",
+    "5 STARS", "ANOTHER ONE!", "#WORLDSBESTCOFFEE",
+    "OMG THIS COFFEE IS WORDELICIOUS", "I'M POSTING THIS ON TIKKYTOKKY"
+  ];
   function successReactionFor(word) {
     const idx = Math.min(word.length, SUCCESS_REACTIONS.length) - 1;
     return SUCCESS_REACTIONS[Math.max(idx, 0)];
   }
 
-  const FAIL_REACTIONS = ["YUCK", "EWW", "DISGUSTING", "I'M ALLERGIC AND GOING TO DIE", "YOU POISONED MY NAN!"];
+  const FAIL_REACTIONS = [
+    "YUCK", "EWW", "DISGUSTING", "I'M ALLERGIC AND GOING TO DIE", "YOU POISONED MY NAN!",
+    "MY DOG WOULDN'T DRINK THIS", "RANCID!!!", "VILE!", "ATROCIOUS!",
+    "CURSE YOU AND YOUR BEANS", "IT BURNS!!!", "BAD BAD BAD",
+    "YUCCCKKKKKK!!!!!", "#EPICFAIL"
+  ];
   function failReactionRandom() {
     return FAIL_REACTIONS[Math.floor(Math.random() * FAIL_REACTIONS.length)];
   }
