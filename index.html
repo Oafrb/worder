@@ -487,6 +487,9 @@
     position: relative;
     z-index: 1;
   }
+  .key-label {
+    display: inline-block;
+  }
   .key:active,
   .key.pressed {
     background: var(--fg);
@@ -539,11 +542,43 @@
   }
   .game-content.hidden > * {
     opacity: 0;
-    transition: opacity 0.5s ease-out;
+    transition: opacity 0.35s ease-out;
     pointer-events: none;
   }
-  h1, .order-ticket, .midsection, .keyboard {
-    transition: opacity 0.5s ease-out;
+
+  /* day-start entrance: replays every time .hidden is removed (every
+     new day). Boxes (borders) pop in first with a tiny overshoot/
+     jiggle, their text content follows a beat later for a hand-
+     animated, "it just landed" feel rather than a flat fade */
+  @keyframes box-pop-in {
+    0%   { opacity: 0; transform: scale(0.8) rotate(-2deg); }
+    55%  { opacity: 1; transform: scale(1.06) rotate(1.5deg); }
+    75%  { transform: scale(0.97) rotate(-0.8deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+  @keyframes text-pop-in {
+    0%   { opacity: 0; transform: scale(0.8) rotate(-2.5deg); }
+    55%  { opacity: 1; transform: scale(1.08) rotate(1.8deg); }
+    75%  { transform: scale(0.96) rotate(-1deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+  .game-content:not(.hidden) h1 {
+    animation: text-pop-in 0.5s ease-out 0.1s both;
+  }
+  .game-content:not(.hidden) .customer-portrait,
+  .game-content:not(.hidden) .order-ticket,
+  .game-content:not(.hidden) .keyboard {
+    animation: box-pop-in 0.45s ease-out both;
+  }
+  .game-content:not(.hidden) .order-ticket .label,
+  .game-content:not(.hidden) .order-ticket .multiplier-line {
+    animation: text-pop-in 0.45s ease-out 0.18s both;
+  }
+  .game-content:not(.hidden) .midsection {
+    animation: text-pop-in 0.5s ease-out 0.22s both;
+  }
+  .game-content:not(.hidden) .key-label {
+    animation: text-pop-in 0.4s ease-out 0.3s both;
   }
 
   /* full-screen black title cards: the day intro and the day-end recap */
@@ -1103,8 +1138,11 @@
     rowEl.className = 'kb-row';
     row.forEach(k => {
       const keyEl = document.createElement('div');
-      keyEl.textContent = k === "ENTER" ? "GO" : (k === "⌫" ? "<" : k);
       keyEl.className = 'key';
+      const keyLabelEl = document.createElement('span');
+      keyLabelEl.className = 'key-label';
+      keyLabelEl.textContent = k === "ENTER" ? "GO" : (k === "⌫" ? "<" : k);
+      keyEl.appendChild(keyLabelEl);
       if (k === "ENTER") { keyEl.classList.add('enter'); keyEl.dataset.action = 'enter'; enterKeyEl = keyEl; }
       else if (k === "⌫") { keyEl.classList.add('backspace'); keyEl.dataset.action = 'backspace'; backspaceKeyEl = keyEl; }
       else { keyEl.dataset.key = k; keyElsByLetter[k] = keyEl; }
