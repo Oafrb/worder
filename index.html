@@ -176,6 +176,52 @@
     padding: var(--px);
   }
 
+  /* the customer portrait + order ticket sit side by side as one row */
+  .order-row {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: stretch;
+    gap: var(--px);
+    width: 100%;
+    max-width: 480px;
+    margin-right: var(--px);
+  }
+  .order-row .order-ticket { margin-right: 0; margin-bottom: 0; }
+
+  :root { --sprite-cell: 70px; }
+  .customer-portrait {
+    /* content-box, not the page's usual border-box: the sprite inside
+       needs its box to be exactly --sprite-cell, with the pixel-box
+       border added outside that, or the border would eat into the
+       sprite's own display area and crop/zoom into one corner of it */
+    box-sizing: content-box;
+    flex: 0 0 auto;
+    width: var(--sprite-cell);
+    height: var(--sprite-cell);
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: calc(var(--px) * 1.5);
+  }
+  /* one 80x80 cell out of an 18x18 sheet of hand-drawn 1-bit portraits.
+     --cc/--cr (set from JS as plain numbers) pick which cell shows;
+     all the actual math happens here so JS never has to know a single
+     pixel size - it only ever sets a column/row index */
+  .customer-sprite {
+    width: 100%;
+    height: 100%;
+    background-image: url("assets/customers.png");
+    background-repeat: no-repeat;
+    background-size: calc(var(--sprite-cell) * 18) calc(var(--sprite-cell) * 18);
+    background-position:
+      calc(var(--cc, 0) * -1 * var(--sprite-cell))
+      calc(var(--cr, 0) * -1 * var(--sprite-cell));
+    image-rendering: pixelated;
+  }
+
   .order-ticket {
     position: relative;
     z-index: 2;
@@ -855,6 +901,8 @@
     }
     h1 { font-size: 0.95em; margin-bottom: var(--px); }
     h1::after { margin-top: 6px; letter-spacing: 4px; }
+    :root { --sprite-cell: 52px; }
+    .order-row { margin-bottom: var(--px); }
     .order-ticket {
       padding: calc(var(--px) * 1.1) calc(var(--px) * 0.75);
       min-height: calc(var(--px) * 8);
@@ -888,7 +936,7 @@
   /* very short viewports (iPhone SE landscape-ish heights, small phones) */
   @media (max-height: 700px) {
     h1::after { display: none; }
-    .order-ticket { margin-bottom: 8px; }
+    .order-row { margin-bottom: 8px; }
     .timer-bar { margin-bottom: 8px; }
   }
 </style>
@@ -901,11 +949,16 @@
 
   <h1>ORDER UP</h1>
 
-  <div class="order-ticket pixel-box">
-    <div class="label">ORDER #<span id="orderNum">1</span></div>
-    <div class="prompt" id="promptText">LOADING ORDER...</div>
-    <div class="allergy-line" id="allergyLine"></div>
-    <div class="multiplier-line" id="multiplierLine"></div>
+  <div class="order-row">
+    <div class="customer-portrait pixel-box">
+      <div class="customer-sprite" id="customerSprite"></div>
+    </div>
+    <div class="order-ticket pixel-box">
+      <div class="label">ORDER #<span id="orderNum">1</span></div>
+      <div class="prompt" id="promptText">LOADING ORDER...</div>
+      <div class="allergy-line" id="allergyLine"></div>
+      <div class="multiplier-line" id="multiplierLine"></div>
+    </div>
   </div>
 
   <div class="midsection">
@@ -1014,6 +1067,7 @@
   const allergyLine = document.getElementById('allergyLine');
   const multiplierLine = document.getElementById('multiplierLine');
   const feedback = document.getElementById('feedback');
+  const customerSprite = document.getElementById('customerSprite');
   const orderNumEl = document.getElementById('orderNum');
   const timerBar = document.getElementById('timerBar');
 
@@ -1209,6 +1263,55 @@
   let forbiddenLetter = null;
   let orderMultiplier = 1;
   let orderNum = 0;
+
+  // ---- customer portrait: an 18x18 sheet of hand-drawn 1-bit faces,
+  // each character drawn twice side by side (mouth closed, mouth open)
+  // so a new order can show a different customer who visibly "talks"
+  // while their order is up ----
+  const SPRITE_ROWS = 18;
+  const SPRITE_PAIRS_PER_ROW = 9; // 18 columns / 2 frames per character
+  let talkInterval = null;
+  let lastCustomer = null; // avoid showing the exact same face twice in a row
+  let currentCustomer = null;
+
+  function pickCustomer() {
+    let next;
+    do {
+      next = {
+        row: Math.floor(Math.random() * SPRITE_ROWS),
+        pair: Math.floor(Math.random() * SPRITE_PAIRS_PER_ROW)
+      };
+    } while (
+      lastCustomer && next.row === lastCustomer.row && next.pair === lastCustomer.pair
+    );
+    lastCustomer = next;
+    return next;
+  }
+
+  function setCustomerFrame(customer, mouthOpen) {
+    const col = customer.pair * 2 + (mouthOpen ? 1 : 0);
+    customerSprite.style.setProperty('--cc', col);
+    customerSprite.style.setProperty('--cr', customer.row);
+  }
+
+  // swap mouth-closed/mouth-open frames at a loose, slightly randomized
+  // pace so a few customers on screen never fall into lockstep - stops
+  // the instant an order resolves (see successOrder/failOrder)
+  function startTalking(customer) {
+    clearInterval(talkInterval);
+    let mouthOpen = false;
+    setCustomerFrame(customer, mouthOpen);
+    talkInterval = setInterval(() => {
+      mouthOpen = !mouthOpen;
+      setCustomerFrame(customer, mouthOpen);
+    }, 220 + Math.random() * 120);
+  }
+
+  function stopTalking(customer) {
+    clearInterval(talkInterval);
+    talkInterval = null;
+    if (customer) setCustomerFrame(customer, false); // settle on mouth-closed
+  }
   let timeLeft = 0, maxTime = 0, timerInterval = null;
   let locked = false;
 
@@ -1281,6 +1384,8 @@
     requiredLetters = pickRequiredLetters();
     forbiddenLetter = pickForbiddenLetter(requiredLetters);
     orderMultiplier = requiredLetters.length + (forbiddenLetter ? 1 : 0);
+    currentCustomer = pickCustomer();
+    startTalking(currentCustomer);
     currentWord = "";
     inputDisplay.className = "current-word";
     inputDisplay.textContent = "\u00A0";
@@ -1379,6 +1484,7 @@
   function successOrder(word) {
     locked = true;
     clearInterval(timerInterval);
+    stopTalking(currentCustomer);
     servedWordsThisDay.push({ word, multiplier: orderMultiplier });
     feedback.textContent = successReactionFor(word);
     feedback.className = "feedback success-pop";
@@ -1410,6 +1516,7 @@
   function failOrder(word) {
     locked = true;
     clearInterval(timerInterval);
+    stopTalking(currentCustomer);
     failedOrdersThisDay++;
     feedback.textContent = failReactionRandom();
     feedback.className = "feedback fail-pop";
@@ -1497,6 +1604,7 @@
     locked = true;
     clearInterval(timerInterval);
     clearInterval(dayTimerInterval);
+    stopTalking(currentCustomer);
     gameContentEl.classList.add('hidden');
     setTimeout(showSummary, 600);
   }
