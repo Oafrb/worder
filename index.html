@@ -1776,15 +1776,24 @@
   let talkStopTimeout = null;
   let lastCustomer = null; // avoid showing the exact same face twice in a row
   let currentCustomer = null;
+  // every face served today, so none repeats until the pool is reset
+  // at the start of the next day (see beginDay)
+  let usedCustomersToday = new Set();
+  const customerKey = (c) => c.row + "-" + c.c1;
 
   function pickCustomer() {
-    let next;
-    do {
-      next = CUSTOMER_POOL[Math.floor(Math.random() * CUSTOMER_POOL.length)];
-    } while (
-      CUSTOMER_POOL.length > 1 && lastCustomer &&
-      next.row === lastCustomer.row && next.c1 === lastCustomer.c1
-    );
+    let available = CUSTOMER_POOL.filter((c) => !usedCustomersToday.has(customerKey(c)));
+    if (available.length === 0) {
+      // every single face has already shown up today - start a fresh
+      // cycle rather than ever running out of customers to serve
+      usedCustomersToday.clear();
+      available = CUSTOMER_POOL.filter(
+        (c) => !(lastCustomer && c.row === lastCustomer.row && c.c1 === lastCustomer.c1)
+      );
+      if (available.length === 0) available = CUSTOMER_POOL;
+    }
+    const next = available[Math.floor(Math.random() * available.length)];
+    usedCustomersToday.add(customerKey(next));
     lastCustomer = next;
     return next;
   }
@@ -2228,6 +2237,7 @@
     servedWordsThisDay = [];
     failedOrdersThisDay = 0;
     orderNum = 0;
+    usedCustomersToday.clear(); // fresh set of faces allowed each new day
     gameContentEl.classList.remove('hidden');
 
     clearInterval(dayTimerInterval);
