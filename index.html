@@ -67,6 +67,10 @@
     background: var(--bg);
     color: var(--fg);
     font-family: 'Press Start 2P', monospace;
+    /* every bit of text on the page reads in caps, whatever case the
+       underlying string is written in - inherited, so this alone
+       covers everything JS ever writes in too */
+    text-transform: uppercase;
     display: flex;
     flex-direction: column;
     align-items: center;
