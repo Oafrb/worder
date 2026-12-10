@@ -403,8 +403,14 @@
     gap: 2px;
   }
   .timer-square {
-    flex: 0 0 auto;
-    width: calc(var(--px) * 1.4);
+    /* squares divide the bar's full width evenly (flex-grow, not a
+       fixed px width) so a full timer always reaches the bar's right
+       edge, whatever the bar's own width ends up being on a given
+       screen - a fixed width left a dead empty gap on the right since
+       20 squares at their old fixed size never added up to the bar's
+       max-width */
+    flex: 1 1 0;
+    width: auto;
     height: 100%;
     background: var(--fg);
   }
