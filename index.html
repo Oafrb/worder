@@ -656,12 +656,6 @@
     letter-spacing: 4px;
     margin-bottom: calc(var(--px) * 2.2);
   }
-  .intro-gap {
-    margin-top: calc(var(--px) * 2);
-  }
-  .intro-signature {
-    margin-top: calc(var(--px) * 0.4);
-  }
   .intro-overlay .char-in {
     display: inline-block;
     opacity: 0;
@@ -671,6 +665,73 @@
     0%   { opacity: 0; transform: translateY(-2px) rotate(-2deg) scale(0.92); }
     60%  { opacity: 1; transform: translateY(0.5px) rotate(1.5deg) scale(1.02); }
     100% { opacity: 1; transform: translateY(0) rotate(0deg) scale(1); }
+  }
+  /* each word gets its own non-wrapping box around its own per-letter
+     spans, so a line can only ever break in the real gap between two
+     words - never through the middle of one - on any screen width */
+  .intro-word {
+    display: inline-block;
+    white-space: nowrap;
+  }
+
+  /* the one deliberate color+motion break in the whole game: the
+     final signature line, floating gently and cycling through color
+     the way a hand-written "i love you" note might get doodled in
+     felt tip, with a few little pixel hearts and a butterfly or two
+     fluttering around it before everything fades out */
+  .intro-signature-wrap {
+    position: relative;
+    margin-top: calc(var(--px) * 2);
+    animation: intro-float 3.4s ease-in-out infinite;
+  }
+  .intro-signature-wrap .char-in {
+    animation:
+      intro-char-jiggle-in 0.55s ease-out both,
+      intro-rgb-cycle 2.4s linear infinite;
+  }
+  .intro-gap { margin-top: 0; }
+  .intro-signature { margin-top: calc(var(--px) * 0.4); }
+  @keyframes intro-float {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-9px); }
+  }
+  @keyframes intro-rgb-cycle {
+    0%   { color: #ff3b3b; }
+    16%  { color: #ff9f1c; }
+    33%  { color: #f3ff3b; }
+    50%  { color: #3bff6e; }
+    66%  { color: #3bbaff; }
+    83%  { color: #c23bff; }
+    100% { color: #ff3b3b; }
+  }
+
+  /* a handful of these are spawned into #introDecor once the
+     signature has finished typing - absolutely positioned, randomly
+     placed/delayed/tinted by JS, purely decorative */
+  .intro-decor {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .intro-sparkle {
+    position: absolute;
+    opacity: 0;
+    animation: intro-flutter 2.8s ease-in-out infinite both;
+  }
+  @keyframes intro-flutter {
+    0%   { opacity: 0; transform: translate(0, 6px) rotate(-6deg) scale(0.6); }
+    12%  { opacity: 1; transform: translate(0, 0) rotate(4deg) scale(1); }
+    35%  { transform: translate(4px, -8px) rotate(-8deg) scaleX(0.7) scaleY(1.05); }
+    50%  { transform: translate(-3px, -14px) rotate(6deg) scaleX(1.1); }
+    65%  { transform: translate(5px, -20px) rotate(-5deg) scaleX(0.7) scaleY(1.05); }
+    88%  { opacity: 1; transform: translate(-2px, -27px) rotate(3deg) scale(1); }
+    100% { opacity: 0; transform: translate(0, -34px) rotate(-4deg) scale(0.6); }
+  }
+  /* the whole scene's own final fade to black is slower/more
+     deliberate than the quick fades used between the regular day
+     cards - this class is only applied for that last transition */
+  .intro-overlay.ending {
+    transition: opacity 2.6s ease-in-out;
   }
   .summary-count {
     font-size: 0.6em;
@@ -1075,6 +1136,27 @@
      (so it flips to black automatically on the inverted gold card) -
      no per-tier override needed now that none of this is hue-based */
 
+  /* a tiny pixel heart and a tiny pixel butterfly, for the one
+     colorful flourish on the welcome scene's signature line - both
+     also currentColor, so JS can tint each spawned one individually */
+  .pixel-icon-heart::before {
+    box-shadow:
+      2px 0px 0 0 currentColor, 4px 0px 0 0 currentColor, 8px 0px 0 0 currentColor, 10px 0px 0 0 currentColor,
+      0px 2px 0 0 currentColor, 2px 2px 0 0 currentColor, 4px 2px 0 0 currentColor, 6px 2px 0 0 currentColor, 8px 2px 0 0 currentColor, 10px 2px 0 0 currentColor, 12px 2px 0 0 currentColor,
+      0px 4px 0 0 currentColor, 2px 4px 0 0 currentColor, 4px 4px 0 0 currentColor, 6px 4px 0 0 currentColor, 8px 4px 0 0 currentColor, 10px 4px 0 0 currentColor, 12px 4px 0 0 currentColor,
+      2px 6px 0 0 currentColor, 4px 6px 0 0 currentColor, 6px 6px 0 0 currentColor, 8px 6px 0 0 currentColor, 10px 6px 0 0 currentColor,
+      4px 8px 0 0 currentColor, 6px 8px 0 0 currentColor, 8px 8px 0 0 currentColor,
+      6px 10px 0 0 currentColor;
+  }
+  .pixel-icon-butterfly::before {
+    box-shadow:
+      2px 0px 0 0 currentColor, 14px 0px 0 0 currentColor,
+      0px 2px 0 0 currentColor, 2px 2px 0 0 currentColor, 4px 2px 0 0 currentColor, 12px 2px 0 0 currentColor, 14px 2px 0 0 currentColor, 16px 2px 0 0 currentColor,
+      4px 4px 0 0 currentColor, 6px 4px 0 0 currentColor, 8px 4px 0 0 currentColor, 10px 4px 0 0 currentColor, 12px 4px 0 0 currentColor,
+      0px 6px 0 0 currentColor, 2px 6px 0 0 currentColor, 4px 6px 0 0 currentColor, 12px 6px 0 0 currentColor, 14px 6px 0 0 currentColor, 16px 6px 0 0 currentColor,
+      2px 8px 0 0 currentColor, 14px 8px 0 0 currentColor;
+  }
+
   /* a purchased letter's decoration tier stays on the real keyboard
      forever - bronze, then silver, then gold, each strictly after the
      last */
@@ -1248,6 +1330,7 @@
      intro card. Tap/click/Enter skips straight to the end of it. -->
 <div class="scene-overlay intro-overlay" id="introOverlay">
   <div class="intro-lines" id="introLines"></div>
+  <div class="intro-decor" id="introDecor"></div>
 </div>
 
 <!-- day-start title card: black, fades in "DAY n", waits for GO -->
@@ -1358,6 +1441,7 @@
   const gameContentEl = document.getElementById('gameContent');
   const introOverlayEl = document.getElementById('introOverlay');
   const introLinesEl = document.getElementById('introLines');
+  const introDecorEl = document.getElementById('introDecor');
   const sceneOverlayEl = document.getElementById('sceneOverlay');
   const sceneDayTextEl = document.getElementById('sceneDayText');
   const summaryOverlayEl = document.getElementById('summaryOverlay');
@@ -1980,21 +2064,34 @@
   // paragraphs, rather than one flat left-to-right reveal.
   function typeIntroText() {
     introLinesEl.textContent = "";
+    introDecorEl.textContent = "";
     let t = 0;
 
-    function addLine(text, { className = "intro-line", charMs = 24, gapBefore = 220 } = {}) {
+    // appends one word at a time, each wrapped in a non-breaking
+    // .intro-word box so a line can only ever wrap in the real space
+    // between two words, never through the middle of one - a plain
+    // breakable space character (never a span) sits between words,
+    // which is the only place the browser is allowed to break
+    function addLine(text, { className = "intro-line", charMs = 24, gapBefore = 220, parent = introLinesEl } = {}) {
       t += gapBefore;
       const lineEl = document.createElement("div");
       lineEl.className = className;
-      for (const ch of text) {
-        const span = document.createElement("span");
-        span.className = "char-in";
-        span.textContent = ch === " " ? " " : ch;
-        span.style.animationDelay = t + "ms";
-        t += charMs;
-        lineEl.append(span);
-      }
-      introLinesEl.append(lineEl);
+      text.split(" ").forEach((word, wi) => {
+        if (wi > 0) lineEl.append(" ");
+        const wordEl = document.createElement("span");
+        wordEl.className = "intro-word";
+        for (const ch of word) {
+          const span = document.createElement("span");
+          span.className = "char-in";
+          span.textContent = ch;
+          span.style.animationDelay = t + "ms";
+          t += charMs;
+          wordEl.append(span);
+        }
+        lineEl.append(wordEl);
+      });
+      parent.append(lineEl);
+      return lineEl;
     }
 
     // each paragraph is one continuous run of characters, so it only
@@ -2006,38 +2103,71 @@
     addLine("Welcome to your new job as the town’s new barista,", { gapBefore: 450 });
     addLine("serve up local customers, hot and refreshing words.", { gapBefore: 350 });
     addLine("Bring back the shop to its former glory!", { gapBefore: 450 });
-    addLine("I love you Pea,", { className: "intro-line intro-gap", gapBefore: 550 });
-    addLine("xxx", { className: "intro-line intro-signature", gapBefore: 150, charMs: 160 });
+
+    // the signature sits in its own wrapper so it can float and cycle
+    // through color as one unit, separate from the plain white text above
+    const sigWrap = document.createElement("div");
+    sigWrap.className = "intro-signature-wrap";
+    introLinesEl.append(sigWrap);
+    addLine("I love you Pea,", { className: "intro-line intro-gap", gapBefore: 550, parent: sigWrap });
+    addLine("xxx", { className: "intro-line intro-signature", gapBefore: 150, charMs: 160, parent: sigWrap });
 
     return t; // total ms until the last character has appeared
   }
 
-  // plays the welcome scene once: fades in, types itself out, holds a
-  // moment, fades out, then calls back into the normal day-1 flow.
-  // Tapping/clicking or pressing Enter/Space skips straight to the end.
+  // scatters a few tiny pixel hearts/butterflies around the signature,
+  // each randomly placed/tinted/delayed, fluttering in a loop via the
+  // .intro-sparkle CSS animation until the scene fades out
+  function spawnIntroSparkles() {
+    const kinds = ["pixel-icon-heart", "pixel-icon-butterfly"];
+    const hues = [350, 25, 95, 150, 200, 265, 320];
+    const count = 7;
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement("span");
+      el.className = "pixel-icon intro-sparkle " + kinds[i % kinds.length];
+      el.style.left = (18 + Math.random() * 64) + "%";
+      el.style.top = (48 + Math.random() * 40) + "%";
+      el.style.color = "hsl(" + hues[i % hues.length] + ", 85%, 68%)";
+      el.style.transform = "scale(" + (0.8 + Math.random() * 0.7) + ")";
+      el.style.animationDelay = (Math.random() * 2.4) + "s";
+      el.style.animationDuration = (2.2 + Math.random() * 1.2) + "s";
+      introDecorEl.append(el);
+    }
+  }
+
+  // plays the welcome scene once: fades in, types itself out, floats
+  // and cycles the signature's color, pops out a few pixel
+  // hearts/butterflies around it, holds for a moment, then slowly
+  // fades the whole scene to black before calling back into the
+  // normal day-1 flow. Tapping/clicking or pressing Enter/Space skips
+  // straight to the end (with the normal, quicker fade).
   function playIntroScene(onDone) {
     const typingMs = typeIntroText();
     introOverlayEl.classList.add('visible');
 
     let finished = false;
+    let sparkleTimeout = null;
     let holdTimeout = null;
-    function finish() {
+    function finish(slow) {
       if (finished) return;
       finished = true;
+      clearTimeout(sparkleTimeout);
       clearTimeout(holdTimeout);
       introOverlayEl.removeEventListener('pointerdown', onSkip);
       document.removeEventListener('keydown', onKeySkip);
+      introOverlayEl.classList.toggle('ending', !!slow);
       introOverlayEl.classList.remove('visible');
-      setTimeout(onDone, 750);
+      setTimeout(onDone, slow ? 2700 : 750);
     }
-    function onSkip() { hapticTap(); finish(); }
+    function onSkip() { hapticTap(); finish(false); }
     function onKeySkip(e) {
-      if (e.key === "Enter" || e.key === " ") finish();
+      if (e.key === "Enter" || e.key === " ") finish(false);
     }
     introOverlayEl.addEventListener('pointerdown', onSkip);
     document.addEventListener('keydown', onKeySkip);
 
-    holdTimeout = setTimeout(finish, typingMs + 2600);
+    sparkleTimeout = setTimeout(spawnIntroSparkles, typingMs + 300);
+    holdTimeout = setTimeout(() => finish(true), typingMs + 3400);
   }
 
   // ---- day structure: intro card -> 2 minutes of orders -> recap -> repeat ----
