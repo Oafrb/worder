@@ -630,6 +630,14 @@
   .shop-letter.unaffordable {
     opacity: 0.35;
   }
+  /* a key not yet bought back: dashed border marks it as "incomplete"
+     rather than simply unaffordable */
+  .shop-letter.missing {
+    border-style: dashed;
+  }
+  .shop-letter.missing .shop-letter-ch {
+    opacity: 0.5;
+  }
 
   /* a purchased gold letter stays gold on the real keyboard forever */
   .key.gold {
@@ -643,6 +651,13 @@
   .key.gold:active, .key.gold.pressed {
     background: #3a2a00;
     color: var(--gold);
+  }
+
+  /* a key that hasn't been bought back yet: dead and faded, same
+     1-bit palette, just dimmed so it clearly can't be used */
+  .key.missing {
+    opacity: 0.22;
+    pointer-events: none;
   }
 
   /* tighten everything up on phone-width screens so the whole game
@@ -834,22 +849,45 @@
   const shopGoBtn = document.getElementById('shopGoBtn');
 
   // the running coin wallet persists across days (spendable in the
-  // shop); goldLetters tracks which on-screen keys have been bought
+  // shop); goldLetters tracks which on-screen keys have been bought,
+  // missingLetters tracks which keys start the game disabled - a
+  // missing key must be restored before it is ever eligible to go gold
   const GOLD_LETTER_PRICE = 15;
+  const RESTORE_PRICE = 50;
+  const MISSING_KEY_COUNT = 7;
   let walletCoins = 0;
   const goldLetters = new Set();
+  const missingLetters = new Set();
+
+  // day 1 starts with a handful of keys missing from the keyboard -
+  // picked once, at random, when the page loads
+  (function pickMissingLetters() {
+    const letters = "abcdefghijklmnopqrstuvwxyz".split("");
+    for (let i = letters.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [letters[i], letters[j]] = [letters[j], letters[i]];
+    }
+    letters.slice(0, MISSING_KEY_COUNT).forEach(letter => {
+      missingLetters.add(letter);
+      const keyEl = keyElsByLetter[letter];
+      if (keyEl) keyEl.classList.add('missing');
+    });
+  })();
 
   function renderShop() {
     shopBalanceEl.textContent = walletCoins;
     shopGridEl.textContent = "";
     "abcdefghijklmnopqrstuvwxyz".split("").forEach(letter => {
       const owned = goldLetters.has(letter);
-      const affordable = walletCoins >= GOLD_LETTER_PRICE;
+      const missing = missingLetters.has(letter);
+      const price = missing ? RESTORE_PRICE : GOLD_LETTER_PRICE;
+      const affordable = walletCoins >= price;
 
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'shop-letter';
       if (owned) btn.classList.add('owned');
+      if (missing) btn.classList.add('missing');
       if (!owned && !affordable) btn.classList.add('unaffordable');
       if (owned || !affordable) btn.disabled = true;
 
@@ -857,19 +895,27 @@
       ch.className = 'shop-letter-ch';
       ch.textContent = letter.toUpperCase();
 
-      const price = document.createElement('span');
-      price.className = 'shop-letter-price';
-      price.textContent = owned ? 'OWNED' : GOLD_LETTER_PRICE + ' ×';
+      const label = document.createElement('span');
+      label.className = 'shop-letter-price';
+      label.textContent = owned ? 'OWNED' : (missing ? 'RESTORE ' : '') + price + ' ×';
 
-      btn.append(ch, price);
+      btn.append(ch, label);
 
       if (!owned && affordable) {
         btn.addEventListener('pointerdown', () => {
-          if (goldLetters.has(letter) || walletCoins < GOLD_LETTER_PRICE) return;
-          walletCoins -= GOLD_LETTER_PRICE;
-          goldLetters.add(letter);
-          const keyEl = keyElsByLetter[letter];
-          if (keyEl) keyEl.classList.add('gold');
+          if (goldLetters.has(letter) || walletCoins < price) return;
+          walletCoins -= price;
+          if (missingLetters.has(letter)) {
+            // this only brings the key back into use - it still has to
+            // be bought again, separately, to turn it gold
+            missingLetters.delete(letter);
+            const keyEl = keyElsByLetter[letter];
+            if (keyEl) keyEl.classList.remove('missing');
+          } else {
+            goldLetters.add(letter);
+            const keyEl = keyElsByLetter[letter];
+            if (keyEl) keyEl.classList.add('gold');
+          }
           hapticTap();
           renderShop(); // refresh prices/affordability/owned state
         });
@@ -950,12 +996,18 @@
   }
 
   function pickRequiredLetters() {
-    // pick 1 or 2 distinct letters, weighted toward common ones for fairness
+    // pick 1 or 2 distinct letters, weighted toward common ones for
+    // fairness - never a letter whose key is currently missing, since
+    // the player would have no way to type it
     const common = "aeioustrnlmdcpgbhfy".split("");
+    let pool = common.filter(l => !missingLetters.has(l));
+    if (pool.length < 2) {
+      pool = "abcdefghijklmnopqrstuvwxyz".split("").filter(l => !missingLetters.has(l));
+    }
     const count = Math.random() < 0.6 ? 2 : 1;
     const chosen = [];
-    while (chosen.length < count) {
-      const letter = common[Math.floor(Math.random() * common.length)];
+    while (chosen.length < Math.min(count, pool.length)) {
+      const letter = pool[Math.floor(Math.random() * pool.length)];
       if (!chosen.includes(letter)) chosen.push(letter);
     }
     return chosen;
@@ -1015,6 +1067,7 @@
     // no matter what calls this (on-screen key, physical keydown, future
     // code) - nothing else can ever end up in currentWord
     if (typeof letter !== 'string' || !/^[a-z]$/.test(letter)) return;
+    if (missingLetters.has(letter)) return; // that key hasn't been bought back yet
     if (currentWord.length >= 20) return;
     currentWord += letter;
     inputDisplay.textContent = currentWord;
