@@ -204,6 +204,23 @@
     color: var(--bg);
     padding: 2px 6px;
   }
+  .order-ticket .allergy-line {
+    font-size: 0.6em;
+    line-height: 1.9;
+    margin-top: calc(var(--px) * 0.5);
+    display: none;
+  }
+  .order-ticket .allergy-line.visible { display: block; }
+  .order-ticket .letters.allergic {
+    background: #a30000;
+    color: #fff;
+  }
+  .order-ticket .multiplier-line {
+    font-size: 0.5em;
+    letter-spacing: 1.5px;
+    margin-top: calc(var(--px) * 0.5);
+    opacity: 0.75;
+  }
 
   .timer-bar {
     position: relative;
@@ -757,6 +774,8 @@
   <div class="order-ticket pixel-box">
     <div class="label">ORDER #<span id="orderNum">1</span></div>
     <div class="prompt" id="promptText">LOADING ORDER...</div>
+    <div class="allergy-line" id="allergyLine"></div>
+    <div class="multiplier-line" id="multiplierLine"></div>
   </div>
 
   <div class="midsection">
@@ -862,6 +881,8 @@
 
   const inputDisplay = document.getElementById('inputDisplay');
   const promptText = document.getElementById('promptText');
+  const allergyLine = document.getElementById('allergyLine');
+  const multiplierLine = document.getElementById('multiplierLine');
   const feedback = document.getElementById('feedback');
   const orderNumEl = document.getElementById('orderNum');
   const timerBar = document.getElementById('timerBar');
@@ -1035,6 +1056,8 @@
 
   let currentWord = "";
   let requiredLetters = [];
+  let forbiddenLetter = null;
+  let orderMultiplier = 1;
   let orderNum = 0;
   let timeLeft = 0, maxTime = 0, timerInterval = null;
   let locked = false;
@@ -1052,6 +1075,22 @@
       if (i < letters.length - 1) promptText.append('" AND "');
       else promptText.append('"');
     });
+  }
+
+  // built from DOM nodes, not an HTML string, same as setPromptText
+  function setAllergyText(letter) {
+    allergyLine.textContent = "";
+    if (!letter) {
+      allergyLine.classList.remove('visible');
+      return;
+    }
+    allergyLine.append('I’M ALLERGIC TO "');
+    const span = document.createElement('span');
+    span.className = 'letters allergic';
+    span.textContent = letter.toUpperCase();
+    allergyLine.append(span);
+    allergyLine.append('"');
+    allergyLine.classList.add('visible');
   }
 
   function pickRequiredLetters() {
@@ -1072,6 +1111,16 @@
     return chosen;
   }
 
+  // ~45% of orders add an "I'm allergic to X" clause: a letter the
+  // typed word must NOT contain, picked clear of the required letters
+  function pickForbiddenLetter(required) {
+    if (Math.random() >= 0.45) return null;
+    const common = "aeioustrnlmdcpgbhfy".split("");
+    const pool = common.filter(l => !required.includes(l));
+    if (!pool.length) return null;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
   function newOrder() {
     // a stray setTimeout from a success/fail can still land after the
     // day has already ended (summary/next day's intro) - ignore it
@@ -1080,6 +1129,8 @@
     orderNum++;
     orderNumEl.textContent = orderNum;
     requiredLetters = pickRequiredLetters();
+    forbiddenLetter = pickForbiddenLetter(requiredLetters);
+    orderMultiplier = requiredLetters.length + (forbiddenLetter ? 1 : 0);
     currentWord = "";
     inputDisplay.className = "current-word";
     inputDisplay.textContent = "\u00A0";
@@ -1090,6 +1141,8 @@
     // built from DOM nodes rather than an HTML string, even though the
     // letters here only ever come from our own fixed internal alphabet
     setPromptText(requiredLetters);
+    setAllergyText(forbiddenLetter);
+    multiplierLine.textContent = "COINS \u00D7" + orderMultiplier;
 
     maxTime = 20000; // 20 seconds per customer
     timeLeft = maxTime;
@@ -1144,7 +1197,8 @@
     if (!word.length) return; // nothing typed yet, don't count it as a try
 
     const hasAll = requiredLetters.every(l => word.includes(l));
-    if (hasAll) {
+    const brokeAllergy = forbiddenLetter !== null && word.includes(forbiddenLetter);
+    if (hasAll && !brokeAllergy) {
       successOrder(word);
     } else {
       failOrder(word);
@@ -1175,7 +1229,7 @@
   function successOrder(word) {
     locked = true;
     clearInterval(timerInterval);
-    servedWordsThisDay.push(word);
+    servedWordsThisDay.push({ word, multiplier: orderMultiplier });
     feedback.textContent = successReactionFor(word);
     feedback.className = "feedback success-pop";
     animateSuccessWord(word);
@@ -1299,7 +1353,7 @@
 
   function showSummary() {
     const words = servedWordsThisDay;
-    const earned = words.reduce((sum, w) => sum + w.length, 0);
+    const earned = words.reduce((sum, o) => sum + o.word.length * o.multiplier, 0);
     const penalty = failedOrdersThisDay * COINS_PER_FAIL;
     const coinTotal = earned - penalty;
 
@@ -1326,7 +1380,12 @@
       row.append(labelEl, lineEl);
       return row;
     }
-    words.forEach(w => summaryListEl.append(coinLine(w.toUpperCase(), w.length)));
+    words.forEach(o => {
+      const label = o.multiplier > 1
+        ? o.word.toUpperCase() + " (×" + o.multiplier + ")"
+        : o.word.toUpperCase();
+      summaryListEl.append(coinLine(label, o.word.length * o.multiplier));
+    });
     if (failedOrdersThisDay > 0) {
       const label = failedOrdersThisDay + " FAILED ORDER" + (failedOrdersThisDay > 1 ? "S" : "");
       summaryListEl.append(coinLine(label, "-" + penalty));
