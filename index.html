@@ -1987,6 +1987,10 @@
   // order reads as "one letter" or "one letter and one allergy" rather
   // than everything piled on together
   const MODIFIER_KINDS = ["extraLetters", "allergy", "doubleLetter", "minLength"];
+  // the repeat-letter ask ("I WANT A "H", "H"") reads a bit samey next
+  // to the others, so it's weighted well below the rest rather than
+  // picked equally among them
+  const MODIFIER_WEIGHTS = { extraLetters: 3, allergy: 3, doubleLetter: 1, minLength: 3 };
   function pickModifierCount(day) {
     let p0, p1;
     if (day <= 1)       { p0 = 0.55; p1 = 0.40; }
@@ -2003,7 +2007,16 @@
     const pool = MODIFIER_KINDS.slice();
     const active = new Set();
     while (active.size < count && pool.length) {
-      const idx = Math.floor(Math.random() * pool.length);
+      // weighted pick without replacement, so a lightly-weighted kind
+      // (doubleLetter) comes up less often than the rest, instead of
+      // every remaining kind having an equal shot
+      const totalWeight = pool.reduce((sum, k) => sum + MODIFIER_WEIGHTS[k], 0);
+      let roll = Math.random() * totalWeight;
+      let idx = 0;
+      while (idx < pool.length - 1 && roll >= MODIFIER_WEIGHTS[pool[idx]]) {
+        roll -= MODIFIER_WEIGHTS[pool[idx]];
+        idx++;
+      }
       active.add(pool.splice(idx, 1)[0]);
     }
     return active;
@@ -2067,7 +2080,7 @@
     orderNum++;
 
     // the day's one rush order (if that order number is ever reached
-    // before the day runs out) - 1/3 the time, 3x whatever coins the
+    // before the day runs out) - half the time, 3x whatever coins the
     // order's own constraints would already be worth
     isRushOrder = !rushUsedToday && orderNum === rushOrderNumber;
     if (isRushOrder) rushUsedToday = true;
@@ -2100,7 +2113,7 @@
     setAllergyText(forbiddenLetters);
     setMinLengthText(minWordLength);
 
-    maxTime = isRushOrder ? Math.round(20000 / 3) : 20000; // rush: a third of the usual time
+    maxTime = isRushOrder ? Math.round(20000 / 2) : 20000; // rush: half the usual time, not a third - a third felt too brutal
     timeLeft = maxTime;
     clearInterval(timerInterval);
     resetTimerSquares();
