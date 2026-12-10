@@ -455,10 +455,16 @@
   .summary-row {
     display: flex;
     justify-content: space-between;
+    align-items: center;
     gap: var(--px);
     font-size: 0.55em;
     padding: 6px 0;
     border-bottom: 1px dashed rgba(255, 255, 255, 0.3);
+  }
+  .summary-row .coin-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
   }
   .summary-row:last-child {
     border-bottom: none;
@@ -475,39 +481,24 @@
     50% { opacity: 0.25; }
   }
 
-  /* little pixel coin: a chunky, hard-edged blocky ring (no curves, no
-     color) so it reads as a coin while staying strictly 1-bit */
+  /* little pixel coin: an 8x8 hand-drawn sprite (chunky filled disc
+     with one bright shine pixel) - the cute classic retro-coin look,
+     kept strictly 1-bit white-on-black */
   .coin-icon {
     display: inline-block;
-    position: relative;
-    width: 0.85em;
-    height: 0.85em;
-    margin-left: 6px;
-    background: var(--fg);
-    vertical-align: -0.14em;
-    clip-path: polygon(
-      30% 0%, 70% 0%,
-      100% 30%, 100% 70%,
-      70% 100%, 30% 100%,
-      0% 70%, 0% 30%
-    );
-  }
-  .coin-icon::before {
-    content: "";
-    position: absolute;
-    inset: 24%;
-    background: var(--bg);
-    clip-path: polygon(
-      30% 0%, 70% 0%,
-      100% 30%, 100% 70%,
-      70% 100%, 30% 100%,
-      0% 70%, 0% 30%
-    );
+    width: 1em;
+    height: 1em;
+    flex: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect x='2' y='0' width='4' height='1' fill='%23fff'/%3E%3Crect x='1' y='1' width='6' height='1' fill='%23fff'/%3E%3Crect x='0' y='2' width='2' height='1' fill='%23fff'/%3E%3Crect x='3' y='2' width='5' height='1' fill='%23fff'/%3E%3Crect x='0' y='3' width='8' height='1' fill='%23fff'/%3E%3Crect x='0' y='4' width='8' height='1' fill='%23fff'/%3E%3Crect x='0' y='5' width='8' height='1' fill='%23fff'/%3E%3Crect x='1' y='6' width='6' height='1' fill='%23fff'/%3E%3Crect x='2' y='7' width='4' height='1' fill='%23fff'/%3E%3C/svg%3E");
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    image-rendering: pixelated;
+    vertical-align: middle;
   }
   .summary-row .coin-icon {
-    width: 0.7em;
-    height: 0.7em;
-    margin-left: 4px;
+    width: 0.85em;
+    height: 0.85em;
   }
 
   /* shared GO button for the day-intro and day-end scenes: the player
@@ -622,7 +613,7 @@
   <div class="scene-day" id="summaryTitle">DAY 1 COMPLETE</div>
   <div class="summary-count"><span id="summaryWordCount">0</span> ORDERS SERVED</div>
   <div class="summary-list" id="summaryList"></div>
-  <div class="summary-coins">+<span id="summaryCoins">0</span><span class="coin-icon"></span></div>
+  <div class="summary-coins"><span id="summaryCoinsSign">+</span><span id="summaryCoins">0</span><span class="coin-icon"></span></div>
   <button type="button" class="scene-go-btn" id="summaryGoBtn">GO</button>
 </div>
 
@@ -703,6 +694,7 @@
   const summaryWordCountEl = document.getElementById('summaryWordCount');
   const summaryListEl = document.getElementById('summaryList');
   const summaryCoinsEl = document.getElementById('summaryCoins');
+  const summaryCoinsSignEl = document.getElementById('summaryCoinsSign');
   const sceneGoBtn = document.getElementById('sceneGoBtn');
   const summaryGoBtn = document.getElementById('summaryGoBtn');
 
@@ -728,6 +720,8 @@
   let dayTimeLeft = DAY_DURATION_MS;
   let dayTimerInterval = null;
   let servedWordsThisDay = [];
+  let failedOrdersThisDay = 0;
+  const COINS_PER_FAIL = 5;
   let gamePhase = 'intro'; // 'intro' | 'playing' | 'summary'
 
   const TOTAL_SQUARES = 20;
@@ -893,6 +887,7 @@
   function failOrder(word) {
     locked = true;
     clearInterval(timerInterval);
+    failedOrdersThisDay++;
     feedback.textContent = failReactionRandom();
     feedback.className = "feedback fail-pop";
     animateFailWord(word);
@@ -958,6 +953,7 @@
     gamePhase = 'playing';
     dayTimeLeft = DAY_DURATION_MS;
     servedWordsThisDay = [];
+    failedOrdersThisDay = 0;
     orderNum = 0;
     gameContentEl.classList.remove('hidden');
 
@@ -984,15 +980,25 @@
 
   function showSummary() {
     const words = servedWordsThisDay;
-    const coinTotal = words.reduce((sum, w) => sum + w.length, 0);
+    const earned = words.reduce((sum, w) => sum + w.length, 0);
+    const penalty = failedOrdersThisDay * COINS_PER_FAIL;
+    const coinTotal = earned - penalty;
 
     summaryTitleEl.textContent = "DAY " + dayNumber + " COMPLETE";
     summaryWordCountEl.textContent = words.length;
-    summaryCoinsEl.textContent = coinTotal;
-    summaryListEl.innerHTML = words.length
-      ? words.map(w =>
-          `<div class="summary-row"><span>${w.toUpperCase()}</span><span>${w.length} ×<span class="coin-icon"></span></span></div>`
-        ).join("")
+    summaryCoinsSignEl.textContent = coinTotal < 0 ? "-" : "+";
+    summaryCoinsEl.textContent = Math.abs(coinTotal);
+
+    const rows = words.map(w =>
+      `<div class="summary-row"><span>${w.toUpperCase()}</span><span class="coin-line">${w.length} ×<span class="coin-icon"></span></span></div>`
+    );
+    if (failedOrdersThisDay > 0) {
+      rows.push(
+        `<div class="summary-row"><span>${failedOrdersThisDay} FAILED ORDER${failedOrdersThisDay > 1 ? "S" : ""}</span><span class="coin-line">-${penalty} ×<span class="coin-icon"></span></span></div>`
+      );
+    }
+    summaryListEl.innerHTML = rows.length
+      ? rows.join("")
       : `<div class="summary-row"><span>NO ORDERS SERVED</span></div>`;
 
     summaryOverlayEl.classList.add('visible');
