@@ -7,10 +7,29 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#000000">
+<!-- hardening for a static, single-file page: no inline event handlers
+     anywhere (everything is addEventListener), and this locks down what
+     the page is allowed to load/run/connect to. script-src/style-src
+     need 'unsafe-inline' because this is one plain HTML file with no
+     build step or server to hand out a per-request nonce; everything
+     else here is as tight as a static page can get. -->
+<meta http-equiv="Content-Security-Policy" content="
+  default-src 'self';
+  script-src 'self' 'unsafe-inline';
+  style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+  font-src https://fonts.gstatic.com;
+  img-src 'self' data:;
+  media-src 'self';
+  connect-src 'self';
+  object-src 'none';
+  base-uri 'self';
+  form-action 'none';
+">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Word Order</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" referrerpolicy="no-referrer">
 <style>
   :root {
     --px: 10px;              /* base pixel unit */
@@ -730,7 +749,7 @@
   // built once: squares stay in the DOM at fixed size/position for the
   // whole game, we just toggle them on/off as time passes
   function buildTimerSquares() {
-    timerBar.innerHTML = "";
+    timerBar.textContent = "";
     timerSquares = [];
     for (let i = 0; i < TOTAL_SQUARES; i++) {
       const sq = document.createElement('div');
@@ -752,6 +771,21 @@
   let orderNum = 0;
   let timeLeft = 0, maxTime = 0, timerInterval = null;
   let locked = false;
+
+  // builds "CUSTOMER WANTS A WORD WITH "X" AND "Y"" out of DOM nodes
+  // (text nodes + plain <span> elements) instead of an HTML string
+  function setPromptText(letters) {
+    promptText.textContent = "";
+    promptText.append('CUSTOMER WANTS A WORD WITH "');
+    letters.forEach((letter, i) => {
+      const span = document.createElement('span');
+      span.className = 'letters';
+      span.textContent = letter.toUpperCase();
+      promptText.append(span);
+      if (i < letters.length - 1) promptText.append('" AND "');
+      else promptText.append('"');
+    });
+  }
 
   function pickRequiredLetters() {
     // pick 1 or 2 distinct letters, weighted toward common ones for fairness
@@ -780,11 +814,9 @@
     feedback.className = "feedback";
     locked = false;
 
-    if (requiredLetters.length === 1) {
-      promptText.innerHTML = `CUSTOMER WANTS A WORD WITH "<span class="letters">${requiredLetters[0].toUpperCase()}</span>"`;
-    } else {
-      promptText.innerHTML = `CUSTOMER WANTS A WORD WITH "<span class="letters">${requiredLetters[0].toUpperCase()}</span>" AND "<span class="letters">${requiredLetters[1].toUpperCase()}</span>"`;
-    }
+    // built from DOM nodes rather than an HTML string, even though the
+    // letters here only ever come from our own fixed internal alphabet
+    setPromptText(requiredLetters);
 
     maxTime = 20000; // 20 seconds per customer
     timeLeft = maxTime;
@@ -817,6 +849,10 @@
 
   function addLetter(letter) {
     if (locked) return;
+    // belt-and-suspenders: only a single lowercase a-z is ever accepted,
+    // no matter what calls this (on-screen key, physical keydown, future
+    // code) - nothing else can ever end up in currentWord
+    if (typeof letter !== 'string' || !/^[a-z]$/.test(letter)) return;
     if (currentWord.length >= 20) return;
     currentWord += letter;
     inputDisplay.textContent = currentWord;
@@ -876,7 +912,7 @@
   // random little path and fades away - this IS the "served" feedback
   function animateSuccessWord(word) {
     inputDisplay.className = "current-word";
-    inputDisplay.innerHTML = "";
+    inputDisplay.textContent = "";
     word.toUpperCase().split("").forEach((ch, i) => {
       const span = document.createElement('span');
       span.className = 'word-letter';
@@ -907,7 +943,7 @@
   // half drifting its own way while every letter reddens as it fades out
   function animateFailWord(word) {
     inputDisplay.className = "current-word";
-    inputDisplay.innerHTML = "";
+    inputDisplay.textContent = "";
     const letters = (word || "").toUpperCase().split("");
     if (!letters.length) return;
     const mid = Math.ceil(letters.length / 2);
@@ -998,17 +1034,37 @@
     summaryCoinsSignEl.textContent = coinTotal < 0 ? "-" : "+";
     summaryCoinsEl.textContent = Math.abs(coinTotal);
 
-    const rows = words.map(w =>
-      `<div class="summary-row"><span>${w.toUpperCase()}</span><span class="coin-line">${w.length} ×<span class="coin-icon"></span></span></div>`
-    );
-    if (failedOrdersThisDay > 0) {
-      rows.push(
-        `<div class="summary-row"><span>${failedOrdersThisDay} FAILED ORDER${failedOrdersThisDay > 1 ? "S" : ""}</span><span class="coin-line">-${penalty} ×<span class="coin-icon"></span></span></div>`
-      );
+    // built from DOM nodes, not an HTML string - the recap's text
+    // always comes from words typed on the on-screen a-z keyboard or
+    // numbers we compute ourselves, never raw/untrusted markup
+    summaryListEl.textContent = "";
+    function coinLine(label, amount) {
+      const row = document.createElement('div');
+      row.className = 'summary-row';
+      const labelEl = document.createElement('span');
+      labelEl.textContent = label;
+      const lineEl = document.createElement('span');
+      lineEl.className = 'coin-line';
+      lineEl.append(amount + " ×");
+      const icon = document.createElement('span');
+      icon.className = 'coin-icon';
+      lineEl.append(icon);
+      row.append(labelEl, lineEl);
+      return row;
     }
-    summaryListEl.innerHTML = rows.length
-      ? rows.join("")
-      : `<div class="summary-row"><span>NO ORDERS SERVED</span></div>`;
+    words.forEach(w => summaryListEl.append(coinLine(w.toUpperCase(), w.length)));
+    if (failedOrdersThisDay > 0) {
+      const label = failedOrdersThisDay + " FAILED ORDER" + (failedOrdersThisDay > 1 ? "S" : "");
+      summaryListEl.append(coinLine(label, "-" + penalty));
+    }
+    if (!summaryListEl.childElementCount) {
+      const row = document.createElement('div');
+      row.className = 'summary-row';
+      const labelEl = document.createElement('span');
+      labelEl.textContent = "NO ORDERS SERVED";
+      row.append(labelEl);
+      summaryListEl.append(row);
+    }
 
     summaryOverlayEl.classList.add('visible');
 
