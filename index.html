@@ -629,34 +629,38 @@
     font-size: 0.95em;
   }
 
-  /* one-time welcome scene before Day 1 - a left-aligned block of
-     lines that each type themselves out, a character at a time, with
-     a very gentle jiggle-fade rather than the order ticket's punchier
-     one. The overlay itself handles the whole-scene fade in/out via
-     the shared .scene-overlay/.visible transition above. */
+  /* one-time welcome scene before Day 1 - a centered block of prose
+     that types itself out a character at a time, with a very gentle
+     jiggle-fade rather than the order ticket's punchier one. Each
+     "line" is really a short paragraph that wraps naturally inside
+     .intro-lines, so a line break only ever falls where the text
+     itself would wrap anyway - never an abrupt forced cut - and the
+     typing carries straight through a wrap with no pause at all. The
+     overlay itself handles the whole-scene fade in/out via the shared
+     .scene-overlay/.visible transition above. */
   .intro-overlay { cursor: pointer; }
   .intro-lines {
     width: 100%;
-    max-width: 460px;
-    text-align: left;
+    max-width: 400px;
+    text-align: center;
   }
   .intro-line {
     font-size: 0.6em;
-    line-height: 2;
+    line-height: 1.9;
     letter-spacing: 1px;
+    margin-top: calc(var(--px) * 1.1);
   }
+  .intro-line:first-child { margin-top: 0; }
   .intro-title {
     font-size: 1.3em;
     letter-spacing: 4px;
-    text-align: center;
-    margin-bottom: calc(var(--px) * 2);
+    margin-bottom: calc(var(--px) * 2.2);
   }
   .intro-gap {
-    margin-top: calc(var(--px) * 1.5);
+    margin-top: calc(var(--px) * 2);
   }
   .intro-signature {
-    margin-top: calc(var(--px) * 1.5);
-    padding-left: 60%;
+    margin-top: calc(var(--px) * 0.4);
   }
   .intro-overlay .char-in {
     display: inline-block;
@@ -1993,13 +1997,16 @@
       introLinesEl.append(lineEl);
     }
 
+    // each paragraph is one continuous run of characters, so it only
+    // ever breaks where it would naturally wrap inside .intro-lines -
+    // never an abrupt mid-thought cut - and the typing itself never
+    // pauses within a paragraph, only in the (slightly longer) beat
+    // held between one paragraph and the next
     addLine("Worder", { className: "intro-line intro-title", charMs: 95, gapBefore: 300 });
-    addLine("Welcome to your new job", { gapBefore: 450 });
-    addLine("as the town’s new barista,");
-    addLine("Serve up local customers");
-    addLine("Hot and refreshing words");
-    addLine("Bring back the shop to its former glory!", { gapBefore: 500 });
-    addLine("I love you Pea", { className: "intro-line intro-gap", gapBefore: 600 });
+    addLine("Welcome to your new job as the town’s new barista,", { gapBefore: 450 });
+    addLine("serve up local customers, hot and refreshing words.", { gapBefore: 350 });
+    addLine("Bring back the shop to its former glory!", { gapBefore: 450 });
+    addLine("I love you Pea,", { className: "intro-line intro-gap", gapBefore: 550 });
     addLine("xxx", { className: "intro-line intro-signature", gapBefore: 150, charMs: 160 });
 
     return t; // total ms until the last character has appeared
