@@ -304,12 +304,6 @@
     margin-bottom: calc(var(--px) * 1.5);
     margin-right: var(--px);
   }
-  .order-ticket .label {
-    text-transform: uppercase;
-    font-size: 0.55em;
-    letter-spacing: 2px;
-    margin-bottom: calc(var(--px) * 0.75);
-  }
   .order-ticket .prompt {
     font-size: 0.65em;
     line-height: 2.1;
@@ -331,18 +325,6 @@
   .order-ticket .letters.allergic {
     background: #a30000;
     color: #fff;
-  }
-  /* a required letter that must appear TWICE gets its own small tag
-     rather than a color, keeping the 1-bit rule intact for every
-     constraint except the allergy/fail red */
-  .order-ticket .letters-twice-tag {
-    display: inline-block;
-    font-size: 0.72em;
-    letter-spacing: 0.5px;
-    border: 2px solid var(--fg);
-    padding: 0 4px;
-    margin-left: 3px;
-    vertical-align: 2px;
   }
   .order-ticket .minlength-line {
     font-size: 0.6em;
@@ -398,13 +380,6 @@
     78%  { transform: translateY(-1px) rotate(-3deg) scale(0.97); }
     100% { opacity: 1; transform: translateY(0) rotate(0deg) scale(1); }
   }
-  .order-ticket .multiplier-line {
-    font-size: 0.5em;
-    letter-spacing: 1.5px;
-    margin-top: calc(var(--px) * 0.5);
-    opacity: 0.75;
-  }
-
   .timer-bar {
     position: relative;
     z-index: 2;
@@ -458,22 +433,28 @@
     display: inline-block;
     will-change: transform, opacity;
   }
+  /* grows big and holds there for a beat before the letters start
+     jumbling apart, instead of bouncing straight back down */
   .current-word.success-bounce {
-    animation: word-bounce 0.26s cubic-bezier(.36, 1.9, .4, 1) both;
+    animation: word-bounce 0.42s cubic-bezier(.34, 1.56, .64, 1) both;
   }
   @keyframes word-bounce {
     0%   { transform: scale(1); }
-    40%  { transform: scale(1.4); }
-    70%  { transform: scale(0.9); }
-    100% { transform: scale(1.08); }
+    40%  { transform: scale(1.5); }
+    65%  { transform: scale(1.42); }
+    100% { transform: scale(1.3); }
   }
   .current-word.success-falling .word-letter {
     animation: letter-fall 0.65s ease-in both;
     animation-delay: var(--delay);
   }
+  /* a faint bright-green glow as each letter drifts away and fades -
+     the one deliberate color break for a hit, same spirit as the red
+     reserved for allergy/fail */
   @keyframes letter-fall {
-    0%   { transform: translate(0, 0) rotate(0deg); opacity: 1; }
-    100% { transform: translate(var(--dx), 80px) rotate(var(--rot)); opacity: 0; }
+    0%   { transform: translate(0, 0) rotate(0deg); opacity: 1; text-shadow: 0 0 0 rgba(90, 255, 140, 0); }
+    35%  { text-shadow: 0 0 7px rgba(90, 255, 140, 0.65); }
+    100% { transform: translate(var(--dx), 80px) rotate(var(--rot)); opacity: 0; text-shadow: 0 0 10px rgba(90, 255, 140, 0.4); }
   }
 
   /* a rejected word: no message - it splits apart down the middle,
@@ -651,16 +632,19 @@
     75%  { transform: scale(0.96) rotate(-1deg); }
     100% { opacity: 1; transform: scale(1) rotate(0deg); }
   }
+  /* pops in once when the day loads, then settles into a slow, gentle
+     rhythmic bounce for as long as the order screen is up */
   .game-content:not(.hidden) h1 {
-    animation: text-pop-in 0.5s ease-out 0.1s both;
+    animation: text-pop-in 0.5s ease-out 0.1s both,
+      h1-bounce 1.5s ease-in-out 0.6s infinite;
+  }
+  @keyframes h1-bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
   }
   .game-content:not(.hidden) .customer-portrait,
   .game-content:not(.hidden) .order-ticket {
     animation: box-pop-in 0.45s ease-out both;
-  }
-  .game-content:not(.hidden) .order-ticket .label,
-  .game-content:not(.hidden) .order-ticket .multiplier-line {
-    animation: text-pop-in 0.45s ease-out 0.18s both;
   }
   /* a rush order still gets the normal pop-in, then keeps pulsing for
      as long as it's up - needs this higher-specificity override since
@@ -1415,11 +1399,9 @@
     </div>
     <div class="order-ticket pixel-box">
       <div class="rush-badge" id="rushBadge">RUSH ORDER!</div>
-      <div class="label">ORDER #<span id="orderNum">1</span></div>
       <div class="prompt" id="promptText">LOADING ORDER...</div>
       <div class="minlength-line" id="minLengthLine"></div>
       <div class="allergy-line" id="allergyLine"></div>
-      <div class="multiplier-line" id="multiplierLine"></div>
     </div>
   </div>
 
@@ -1542,12 +1524,10 @@
   const promptText = document.getElementById('promptText');
   const allergyLine = document.getElementById('allergyLine');
   const minLengthLine = document.getElementById('minLengthLine');
-  const multiplierLine = document.getElementById('multiplierLine');
   const rushBadge = document.getElementById('rushBadge');
   const orderTicketEl = document.querySelector('.order-ticket');
   const feedback = document.getElementById('feedback');
   const customerSprite = document.getElementById('customerSprite');
-  const orderNumEl = document.getElementById('orderNum');
   const timerBar = document.getElementById('timerBar');
 
   const gameContentEl = document.getElementById('gameContent');
@@ -1947,26 +1927,22 @@
     }
   }
 
-  // builds "CUSTOMER WANTS A WORD WITH "X" AND "Y"" out of DOM nodes
-  // (one <span> per character, see appendAnimatedChars) instead of an
-  // HTML string. The letter that must appear twice (if any) gets a
-  // small bordered "x2" tag right after its quote mark.
+  // builds "I WANT A "X", "Y"" out of DOM nodes (one <span> per
+  // character, see appendAnimatedChars) instead of an HTML string. A
+  // letter that must appear twice is just listed twice in a row, rather
+  // than tagged - "I WANT A "H", "H"" reads simpler than a "x2" marker.
   function setPromptText(letters, doubled) {
     promptText.textContent = "";
     const state = { i: 0 };
-    appendAnimatedChars(promptText, 'CUSTOMER WANTS A WORD WITH "', state);
-    letters.forEach((letter, i) => {
+    const display = [];
+    letters.forEach(letter => {
+      display.push(letter);
+      if (letter === doubled) display.push(letter);
+    });
+    appendAnimatedChars(promptText, 'I WANT A "', state);
+    display.forEach((letter, i) => {
       appendAnimatedChars(promptText, letter.toUpperCase(), state, 'letters');
-      appendAnimatedChars(promptText, '"', state);
-      if (letter === doubled) {
-        const tag = document.createElement('span');
-        tag.className = 'letters-twice-tag char-in';
-        tag.textContent = 'x2';
-        tag.style.animationDelay = (state.i * 18) + 'ms';
-        state.i++;
-        promptText.append(tag);
-      }
-      if (i < letters.length - 1) appendAnimatedChars(promptText, ' AND "', state);
+      appendAnimatedChars(promptText, i < display.length - 1 ? '", "' : '"', state);
     });
   }
 
@@ -2089,7 +2065,6 @@
     if (gamePhase !== 'playing') return;
 
     orderNum++;
-    orderNumEl.textContent = orderNum;
 
     // the day's one rush order (if that order number is ever reached
     // before the day runs out) - 1/3 the time, 3x whatever coins the
@@ -2104,6 +2079,8 @@
     forbiddenLetters = pickForbiddenLetters(activeModifiers, requiredLetters);
     minWordLength = pickMinLength(activeModifiers, requiredLetters, doubleLetter);
 
+    // the coin multiplier is tracked but never shown here - it only
+    // appears added up in the end-of-day recap
     const baseMultiplier = requiredLetters.length + forbiddenLetters.length
       + (doubleLetter ? 1 : 0) + (minWordLength ? 1 : 0);
     orderMultiplier = baseMultiplier * (isRushOrder ? 3 : 1);
@@ -2122,9 +2099,6 @@
     setPromptText(requiredLetters, doubleLetter);
     setAllergyText(forbiddenLetters);
     setMinLengthText(minWordLength);
-    multiplierLine.textContent = isRushOrder
-      ? "COINS \u00D7" + baseMultiplier + " \u00D73 RUSH = \u00D7" + orderMultiplier
-      : "COINS \u00D7" + orderMultiplier;
 
     maxTime = isRushOrder ? Math.round(20000 / 3) : 20000; // rush: a third of the usual time
     timeLeft = maxTime;
@@ -2240,7 +2214,7 @@
     setTimeout(() => {
       inputDisplay.classList.remove('success-bounce');
       inputDisplay.classList.add('success-falling');
-    }, 260);
+    }, 420);
   }
 
   function failOrder(word) {
