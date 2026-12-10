@@ -983,6 +983,129 @@
     color: var(--bg);
   }
 
+  /* restart's "why" line, under the RESTART? title */
+  .restart-confirm-sub {
+    font-size: 0.55em;
+    letter-spacing: 1px;
+    margin-bottom: calc(var(--px) * 0.5);
+    opacity: 0.85;
+  }
+
+  /* --- in-game top bar: play/pause, mute, restart --- */
+  .top-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    padding: calc(env(safe-area-inset-top) + var(--px) * 0.6)
+             calc(env(safe-area-inset-right) + var(--px) * 0.6) 0 0;
+  }
+  .top-btn {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 auto;
+    background: rgba(255, 255, 255, 0.08);
+    border: none;
+    border-radius: 4px;
+    color: var(--fg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .top-btn:active {
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  /* play (triangle) / pause (two bars) - one button, swaps icon by
+     whether .paused is on it, so there is always exactly one visible
+     action: pause while playing, play while paused */
+  .icon-pause {
+    display: flex;
+    gap: 4px;
+  }
+  .icon-pause span {
+    width: 4px;
+    height: 14px;
+    background: var(--fg);
+    display: block;
+  }
+  .icon-play {
+    display: none;
+    width: 0;
+    height: 0;
+    margin-left: 3px;
+    border-top: 7px solid transparent;
+    border-bottom: 7px solid transparent;
+    border-left: 11px solid var(--fg);
+  }
+  #playPauseBtn.paused .icon-pause { display: none; }
+  #playPauseBtn.paused .icon-play { display: block; }
+
+  /* speaker: one flat-backed, outward-widening cone shape (the
+     standard volume glyph minus the sound-wave arcs, which get lost
+     at this size), with a diagonal slash shown only while muted - the
+     cone itself stays put so muting never looks like a different
+     control, just the same one struck through */
+  .icon-speaker {
+    position: relative;
+    width: 16px;
+    height: 14px;
+  }
+  .icon-speaker::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--fg);
+    clip-path: polygon(0% 35%, 32% 35%, 62% 8%, 62% 92%, 32% 65%, 0% 65%);
+  }
+  .icon-speaker .slash {
+    position: absolute;
+    left: -1px;
+    top: 6px;
+    width: 18px;
+    height: 2px;
+    background: var(--fg);
+    transform: rotate(45deg);
+    transform-origin: center;
+    display: none;
+  }
+  #muteBtn.muted .icon-speaker .slash {
+    display: block;
+  }
+
+  /* restart: an open circle (one side left transparent) plus a small
+     arrowhead, read as a single clockwise "reset" arrow */
+  .icon-restart {
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--fg);
+    border-radius: 50%;
+    border-right-color: transparent;
+    transform: rotate(45deg);
+    position: relative;
+  }
+  .icon-restart::after {
+    content: "";
+    position: absolute;
+    top: -5px;
+    right: -2px;
+    width: 0;
+    height: 0;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-bottom: 5px solid var(--fg);
+    transform: rotate(125deg);
+  }
+
   .summary-wallet {
     font-size: 0.6em;
     letter-spacing: 1px;
@@ -1448,6 +1571,24 @@
 
 <div class="game-content hidden" id="gameContent">
 
+  <!-- in-game controls: play/pause toggle, mute toggle, restart.
+       fades/hides along with the rest of #gameContent's children
+       (see .game-content.hidden > * in the CSS) so it only ever shows
+       up during actual gameplay, never over the intro/day-card/
+       summary/shop screens. -->
+  <div class="top-bar" id="topBar">
+    <button type="button" class="top-btn" id="playPauseBtn" aria-label="Pause">
+      <span class="icon-pause"><span></span><span></span></span>
+      <span class="icon-play"></span>
+    </button>
+    <button type="button" class="top-btn" id="muteBtn" aria-label="Mute">
+      <span class="icon-speaker"><span class="slash"></span></span>
+    </button>
+    <button type="button" class="top-btn" id="restartBtn" aria-label="Restart">
+      <span class="icon-restart"></span>
+    </button>
+  </div>
+
   <h1>ORDER UP</h1>
 
   <div class="order-row">
@@ -1511,6 +1652,25 @@
   <button type="button" class="scene-go-btn" id="shopGoBtn">GO</button>
 </div>
 
+<!-- pause: a plain full-screen cover, independent of the day/summary/
+     shop overlays above - it can appear on top of any of them (though
+     in practice the top bar is only reachable during live gameplay) -->
+<div class="scene-overlay pause-overlay" id="pauseOverlay">
+  <div class="scene-day">PAUSED</div>
+  <button type="button" class="scene-go-btn" id="resumeBtn">RESUME</button>
+</div>
+
+<!-- restart confirmation: a plain yes/no, never a native confirm()
+     dialog - those can be silently blocked inside a sandboxed iframe
+     (which is how this page may be embedded), so a real DOM overlay
+     is the only confirmation that's guaranteed to actually show up -->
+<div class="scene-overlay restart-confirm-overlay" id="restartConfirmOverlay">
+  <div class="scene-day">RESTART?</div>
+  <div class="restart-confirm-sub">BACK TO DAY 1, 0 COINS</div>
+  <button type="button" class="scene-go-btn" id="restartYesBtn">YES, RESTART</button>
+  <button type="button" class="scene-secondary-btn" id="restartNoBtn">CANCEL</button>
+</div>
+
 <script>
 (function() {
   // --- word dictionary (for checking a submitted word is a real word) ---
@@ -1539,6 +1699,86 @@
   // word is allowed through rather than blocked or auto-failed
   function isRealWord(word) {
     return dictionary ? dictionary.has(word) : true;
+  }
+
+  // --- saved progress (day number + coins only) ---
+  // localStorage, not a cookie or any server: it only ever leaves this
+  // browser. Namespaced and versioned so a future save-format change
+  // can tell old saves apart instead of misreading them, and every
+  // read is validated from scratch - a corrupted value, a value from
+  // a future/unknown version, a non-finite number, or someone hand-
+  // editing devtools storage all just fall back to "no save" rather
+  // than ever feeding a bad number into the game.
+  const SAVE_KEY = 'worder.progress.v1';
+  // "remembered for a long time" without holding onto a save forever -
+  // a save older than this is treated the same as no save at all
+  const SAVE_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000; // 90 days
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!data || typeof data !== 'object') return null;
+      const { dayNumber: d, walletCoins: c, savedAt: t } = data;
+      if (![d, c, t].every(Number.isFinite)) return null;
+      if (d < 1 || c < 0 || t > Date.now()) return null; // a future timestamp is clearly bad data
+      if (Date.now() - t > SAVE_MAX_AGE_MS) return null; // too old - start fresh rather than resurrect it
+      return { dayNumber: Math.floor(d), walletCoins: Math.floor(c) };
+    } catch (e) {
+      // corrupted JSON, storage disabled (private browsing in some
+      // browsers), quota exceeded, etc. - fail safe, start fresh
+      return null;
+    }
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        v: 1, dayNumber, walletCoins, savedAt: Date.now()
+      }));
+    } catch (e) {
+      // storage unavailable - not fatal, this run just won't be remembered
+    }
+  }
+
+  function clearProgress() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
+  }
+
+  // --- pausable delays ---
+  // plain setInterval/setTimeout can't be paused, only cancelled, which
+  // would lose track of how much time was left. The day clock and the
+  // rush-order clock don't need this wrapper - they already store their
+  // own remaining time in a variable (dayTimeLeft/timeLeft) and just
+  // get clearInterval'd/restarted - but the short "next order" delay
+  // after a success/fail is a bare setTimeout with no such variable, so
+  // pausing mid-delay needs this to resume with whatever time was left
+  // rather than either firing immediately or losing the delay entirely.
+  const pausableTimeouts = new Set();
+  function pausableSetTimeout(fn, delay) {
+    const t = { fn, remaining: delay, startedAt: Date.now(), handle: null };
+    t.handle = setTimeout(() => { pausableTimeouts.delete(t); fn(); }, delay);
+    pausableTimeouts.add(t);
+    return t;
+  }
+  function pauseAllTimeouts() {
+    const now = Date.now();
+    pausableTimeouts.forEach(t => {
+      clearTimeout(t.handle);
+      t.remaining = Math.max(0, t.remaining - (now - t.startedAt));
+    });
+  }
+  function resumeAllTimeouts() {
+    const now = Date.now();
+    pausableTimeouts.forEach(t => {
+      t.startedAt = now;
+      t.handle = setTimeout(() => { pausableTimeouts.delete(t); t.fn(); }, t.remaining);
+    });
+  }
+  function cancelAllTimeouts() {
+    pausableTimeouts.forEach(t => clearTimeout(t.handle));
+    pausableTimeouts.clear();
   }
 
   const rows = [
@@ -1601,6 +1841,7 @@
   }
 
   function runKeyAction(target) {
+    if (isPaused) return;
     if (target.dataset.action === 'enter') submit();
     else if (target.dataset.action === 'backspace') backspace();
     else if (target.dataset.key) addLetter(target.dataset.key);
@@ -1747,6 +1988,7 @@
           const current = nextUpgrade(letter);
           if (!current || walletCoins < current.price) return;
           walletCoins -= current.price;
+          saveProgress();
           const keyEl = keyElsByLetter[letter];
           if (current.kind === 'restore') {
             // this only brings the key back into use - it still has to
@@ -1774,6 +2016,8 @@
   const bgVideo = document.querySelector('.bg-video');
   if (bgVideo) {
     const keepBgPlaying = () => {
+      // never fight a deliberate pause from the top-bar pause button
+      if (isPaused) return;
       if (bgVideo.paused) bgVideo.play().catch(() => {});
     };
     bgVideo.addEventListener('pause', keepBgPlaying);
@@ -2309,7 +2553,7 @@
     feedback.textContent = successReactionFor(word);
     feedback.className = "feedback success-pop";
     animateSuccessWord(word);
-    setTimeout(newOrder, 1500);
+    pausableSetTimeout(newOrder, 1500);
   }
 
   // the word bounces once, then each letter jumbles off on its own
@@ -2341,7 +2585,7 @@
     feedback.textContent = failReactionRandom();
     feedback.className = "feedback fail-pop";
     animateFailWord(word);
-    setTimeout(newOrder, 2000);
+    pausableSetTimeout(newOrder, 2000);
   }
 
   // no message, no second chance: the word splits down the middle, each
@@ -2363,7 +2607,7 @@
   }
 
   document.addEventListener('keydown', (e) => {
-    if (locked) return;
+    if (locked || isPaused) return;
     const key = e.key;
     if (key === "Enter") { e.preventDefault(); flashKey(enterKeyEl); submit(); }
     else if (key === "Backspace") { e.preventDefault(); flashKey(backspaceKeyEl); backspace(); }
@@ -2534,15 +2778,19 @@
     if (bgVideo) bgVideo.classList.add('visible');
 
     clearInterval(dayTimerInterval);
-    dayTimerInterval = setInterval(() => {
-      dayTimeLeft -= 250;
-      if (dayTimeLeft <= 0) {
-        clearInterval(dayTimerInterval);
-        endDay();
-      }
-    }, 250);
+    dayTimerInterval = setInterval(dayTick, 250);
 
     newOrder();
+  }
+
+  // named (rather than inline in beginDay) so resuming from pause can
+  // restart the same interval without duplicating this logic
+  function dayTick() {
+    dayTimeLeft -= 250;
+    if (dayTimeLeft <= 0) {
+      clearInterval(dayTimerInterval);
+      endDay();
+    }
   }
 
   function endDay() {
@@ -2607,6 +2855,7 @@
     // (opened from this screen) always reflects the up-to-date total
     walletCoins = Math.max(0, walletCoins + coinTotal);
     summaryWalletEl.textContent = walletCoins;
+    saveProgress();
 
     summaryOverlayEl.classList.add('visible');
 
@@ -2628,6 +2877,7 @@
       summaryOverlayEl.classList.remove('visible');
       shopOverlayEl.classList.remove('visible');
       dayNumber++;
+      saveProgress();
       setTimeout(() => startDayIntro(dayNumber), 700);
     }
     function openShop() {
@@ -2646,7 +2896,117 @@
     document.addEventListener('keydown', onKeyAdvance);
   }
 
-  playIntroScene(() => startDayIntro(dayNumber));
+  // --- top bar: play/pause, mute, restart ---
+  let isPaused = false;
+  let isMuted = false;
+
+  const playPauseBtn = document.getElementById('playPauseBtn');
+  const muteBtn = document.getElementById('muteBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const pauseOverlayEl = document.getElementById('pauseOverlay');
+  const resumeBtn = document.getElementById('resumeBtn');
+  const restartConfirmOverlayEl = document.getElementById('restartConfirmOverlay');
+  const restartYesBtn = document.getElementById('restartYesBtn');
+  const restartNoBtn = document.getElementById('restartNoBtn');
+
+  // freezes/resumes everything time-based in one place: the day clock,
+  // the rush-order clock (if one's running), the short delay before
+  // the next order after a success/fail, and the background video.
+  // Kept separate from setPaused() below so the restart confirmation
+  // can freeze the clock without also flashing the "PAUSED" card on
+  // first, underneath its own confirmation card.
+  function freezeGameClock() {
+    clearInterval(dayTimerInterval);
+    clearInterval(timerInterval);
+    pauseAllTimeouts();
+    if (bgVideo) bgVideo.pause();
+  }
+  function unfreezeGameClock() {
+    dayTimerInterval = setInterval(dayTick, 250);
+    if (isRushOrder && timeLeft > 0) timerInterval = setInterval(tick, 100);
+    resumeAllTimeouts();
+    if (bgVideo && !isMuted) bgVideo.play().catch(() => {});
+  }
+
+  // Input is blocked redundantly two ways while paused - the overlay's
+  // own pointer-events (it covers the screen) and the isPaused checks
+  // in runKeyAction/the physical keydown listener - so a stray event
+  // that somehow reaches past the overlay still can't act on anything.
+  function setPaused(next) {
+    if (next === isPaused) return;
+    isPaused = next;
+    playPauseBtn.classList.toggle('paused', isPaused);
+    playPauseBtn.setAttribute('aria-label', isPaused ? 'Play' : 'Pause');
+    pauseOverlayEl.classList.toggle('visible', isPaused);
+    if (isPaused) freezeGameClock(); else unfreezeGameClock();
+  }
+  playPauseBtn.addEventListener('pointerdown', () => { hapticTap(); setPaused(!isPaused); });
+  resumeBtn.addEventListener('pointerdown', () => { hapticTap(); setPaused(false); });
+
+  // nothing in the game has a sound source yet (the background video
+  // has no audio track), but mute is wired to something real rather
+  // than being a dead button: it drives the video's own muted state
+  // and is the one flag any sound this game adds later would need to
+  // check before playing anything.
+  function setMuted(next) {
+    isMuted = next;
+    muteBtn.classList.toggle('muted', isMuted);
+    muteBtn.setAttribute('aria-label', isMuted ? 'Unmute' : 'Mute');
+    if (bgVideo) bgVideo.muted = isMuted;
+  }
+  muteBtn.addEventListener('pointerdown', () => { hapticTap(); setMuted(!isMuted); });
+
+  // restart: a real confirmation overlay (never window.confirm - that
+  // can be silently suppressed inside a sandboxed iframe, which is how
+  // this page may well be embedded, so it's not a safe thing to depend
+  // on). Everything pauses the instant the confirmation opens so time
+  // can't run out underneath it; cancelling resumes exactly as if
+  // nothing happened, same as a normal pause/resume.
+  let wasPausedBeforeRestartPrompt = false;
+  restartBtn.addEventListener('pointerdown', () => {
+    hapticTap();
+    wasPausedBeforeRestartPrompt = isPaused;
+    if (!isPaused) freezeGameClock(); // freeze without showing the PAUSED card itself
+    // if this comes right on the heels of pressing RESUME, the PAUSED
+    // card's own fade-out may still be mid-transition - make sure it's
+    // not still visibly fading out underneath the restart prompt
+    pauseOverlayEl.classList.remove('visible');
+    restartConfirmOverlayEl.classList.add('visible');
+  });
+  restartNoBtn.addEventListener('pointerdown', () => {
+    hapticTap();
+    restartConfirmOverlayEl.classList.remove('visible');
+    if (!wasPausedBeforeRestartPrompt) unfreezeGameClock();
+  });
+  restartYesBtn.addEventListener('pointerdown', () => {
+    hapticTap();
+    restartConfirmOverlayEl.classList.remove('visible');
+    cancelAllTimeouts();
+    clearInterval(dayTimerInterval);
+    clearInterval(timerInterval);
+    walletCoins = 0;
+    dayNumber = 1;
+    clearProgress();
+    isPaused = false;
+    playPauseBtn.classList.remove('paused');
+    pauseOverlayEl.classList.remove('visible');
+    gameContentEl.classList.add('hidden');
+    setTimeout(() => startDayIntro(1), 500);
+  });
+
+  // --- restore a returning player's day number + coins, if any ---
+  // a fresh player (nothing saved, or a save too old/invalid to trust)
+  // still gets the one-time welcome scene; a returning player skips
+  // straight to their saved day's intro card instead of seeing "welcome"
+  // again and being reset back to day 1.
+  const saved = loadProgress();
+  if (saved) {
+    dayNumber = saved.dayNumber;
+    walletCoins = saved.walletCoins;
+    startDayIntro(dayNumber);
+  } else {
+    playIntroScene(() => startDayIntro(dayNumber));
+  }
 })();
 </script>
 
