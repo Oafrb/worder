@@ -189,7 +189,12 @@
   }
   .order-row .order-ticket { margin-right: 0; margin-bottom: 0; }
 
-  :root { --sprite-cell: 70px; }
+  /* --sprite-scale is --sprite-cell/96 as a bare number: scale() needs a
+     unitless factor, and calc() can't divide a px length down into one,
+     so it's kept in sync with --sprite-cell by hand at each breakpoint.
+     96 is the sheet's native cell size - see the comment on
+     .customer-sprite::before below */
+  :root { --sprite-cell: 70px; --sprite-scale: 0.729167; }
   .customer-portrait {
     /* content-box, not the page's usual border-box: the sprite inside
        needs its box to be exactly --sprite-cell, with the pixel-box
@@ -199,26 +204,59 @@
     flex: 0 0 auto;
     width: var(--sprite-cell);
     height: var(--sprite-cell);
-    padding: 0;
+    /* a few pixels of breathing room so the notched corners (the
+       pixel-box's 6px --notch) cut into empty background, never into
+       the character's own artwork */
+    padding: 7px;
     overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
     margin-bottom: calc(var(--px) * 1.5);
   }
-  /* one 80x80 cell out of an 18x18 sheet of hand-drawn 1-bit portraits.
-     --cc/--cr (set from JS as plain numbers) pick which cell shows;
-     all the actual math happens here so JS never has to know a single
-     pixel size - it only ever sets a column/row index */
+  /* one 96x96 cell out of a 15x15 sheet of hand-drawn 1-bit portraits
+     (it looks like an 18x18 grid of 80px cells at a glance, but
+     measuring an actual single portrait against the sheet shows the
+     real tiling is 15x15 at 96px - 15*96 = 1440, same total image size,
+     which is what made the 80px guess look plausible for a few rows and
+     wrong everywhere else). --cc/--cr (set from JS as plain numbers)
+     pick which cell shows; all the actual math happens here so JS never
+     has to know a single pixel size - it only ever sets a column/row
+     index.
+
+     The crop itself is done at that native 96px-per-cell size
+     (background-size/-position both in exact, unscaled 96px steps), and
+     ONLY the already-cropped result is resized to fit --sprite-cell, via
+     a plain CSS transform. Scaling the crop itself (by setting
+     background-size to --sprite-cell*15 and reading it back in
+     --sprite-cell steps) looked right at a glance but let neighbouring
+     frames bleed into each other at the seams: downscaling a background
+     image blends source pixels across whatever boundary the frame sits
+     on, so a frame picked out by background-position can pick up a
+     sliver of the character next to it. A transform has no such
+     seam - it just resizes one already-isolated 96x96 image - so this
+     is the version that's actually safe to trust. */
   .customer-sprite {
-    width: 100%;
-    height: 100%;
+    width: var(--sprite-cell);
+    height: var(--sprite-cell);
+    overflow: hidden;
+    position: relative;
+  }
+  .customer-sprite::before {
+    content: "";
+    display: block;
+    position: absolute;
+    top: 0; left: 0;
+    width: 96px;
+    height: 96px;
+    transform: scale(var(--sprite-scale));
+    transform-origin: top left;
     background-image: url("assets/customers.png");
     background-repeat: no-repeat;
-    background-size: calc(var(--sprite-cell) * 18) calc(var(--sprite-cell) * 18);
+    background-size: 1440px 1440px; /* native: 15 * 96px, no scaling */
     background-position:
-      calc(var(--cc, 0) * -1 * var(--sprite-cell))
-      calc(var(--cr, 0) * -1 * var(--sprite-cell));
+      calc(var(--cc, 0) * -96px)
+      calc(var(--cr, 0) * -96px);
     image-rendering: pixelated;
   }
 
@@ -901,7 +939,7 @@
     }
     h1 { font-size: 0.95em; margin-bottom: var(--px); }
     h1::after { margin-top: 6px; letter-spacing: 4px; }
-    :root { --sprite-cell: 52px; }
+    :root { --sprite-cell: 52px; --sprite-scale: 0.541667; }
     .order-row { margin-bottom: var(--px); }
     .order-ticket {
       padding: calc(var(--px) * 1.1) calc(var(--px) * 0.75);
@@ -1264,12 +1302,117 @@
   let orderMultiplier = 1;
   let orderNum = 0;
 
-  // ---- customer portrait: an 18x18 sheet of hand-drawn 1-bit faces,
-  // each character drawn twice side by side (mouth closed, mouth open)
-  // so a new order can show a different customer who visibly "talks"
-  // while their order is up ----
-  const SPRITE_ROWS = 18;
-  const SPRITE_PAIRS_PER_ROW = 9; // 18 columns / 2 frames per character
+  // ---- customer portrait: a sheet of hand-drawn 1-bit faces, each
+  // meant to be drawn twice side by side (mouth closed, mouth open).
+  // The sheet actually tiles at 96px per cell in a 15x15 grid (not the
+  // 80px/18x18 grid it looks like at a glance - an early build guessed
+  // 80px, which quietly cropped every portrait from the wrong spot and
+  // was the real cause of faces coming out mismatched or cut off).
+  // Within that correct 96px grid most characters still aren't exactly
+  // at even columns (0,1),(2,3)... - a handful of rows draw their
+  // whole run of characters shifted over by one column - so every pair
+  // below was checked by eye, one row at a time, rendered large, and
+  // the pool lists the literal left/right column of each confirmed
+  // clean, matching, fully-in-frame character rather than relying on
+  // one pair-index formula for the whole sheet ----
+  const CUSTOMER_POOL = [
+    { row: 0, c1: 0, c2: 1 },
+    { row: 0, c1: 2, c2: 3 },
+    { row: 0, c1: 4, c2: 5 },
+    { row: 0, c1: 6, c2: 7 },
+    { row: 0, c1: 8, c2: 9 },
+    { row: 0, c1: 12, c2: 13 },
+    { row: 1, c1: 0, c2: 1 },
+    { row: 1, c1: 2, c2: 3 },
+    { row: 1, c1: 4, c2: 5 },
+    { row: 1, c1: 6, c2: 7 },
+    { row: 1, c1: 8, c2: 9 },
+    { row: 1, c1: 10, c2: 11 },
+    { row: 1, c1: 12, c2: 13 },
+    { row: 2, c1: 0, c2: 1 },
+    { row: 2, c1: 2, c2: 3 },
+    { row: 2, c1: 4, c2: 5 },
+    { row: 2, c1: 6, c2: 7 },
+    { row: 2, c1: 8, c2: 9 },
+    { row: 2, c1: 10, c2: 11 },
+    { row: 2, c1: 12, c2: 13 },
+    { row: 3, c1: 2, c2: 3 },
+    { row: 3, c1: 4, c2: 5 },
+    { row: 3, c1: 6, c2: 7 },
+    { row: 3, c1: 10, c2: 11 },
+    { row: 3, c1: 12, c2: 13 },
+    { row: 4, c1: 0, c2: 1 },
+    { row: 4, c1: 2, c2: 3 },
+    { row: 4, c1: 4, c2: 5 },
+    { row: 4, c1: 6, c2: 7 },
+    { row: 4, c1: 8, c2: 9 },
+    { row: 4, c1: 10, c2: 11 },
+    { row: 4, c1: 12, c2: 13 },
+    { row: 5, c1: 1, c2: 2 },
+    { row: 5, c1: 3, c2: 4 },
+    { row: 5, c1: 5, c2: 6 },
+    { row: 5, c1: 7, c2: 8 },
+    { row: 5, c1: 9, c2: 10 },
+    { row: 5, c1: 11, c2: 12 },
+    { row: 5, c1: 13, c2: 14 },
+    { row: 6, c1: 0, c2: 1 },
+    { row: 6, c1: 2, c2: 3 },
+    { row: 6, c1: 4, c2: 5 },
+    { row: 6, c1: 6, c2: 7 },
+    { row: 6, c1: 8, c2: 9 },
+    { row: 6, c1: 10, c2: 11 },
+    { row: 7, c1: 0, c2: 1 },
+    { row: 7, c1: 2, c2: 3 },
+    { row: 7, c1: 4, c2: 5 },
+    { row: 7, c1: 8, c2: 9 },
+    { row: 7, c1: 10, c2: 11 },
+    { row: 7, c1: 12, c2: 13 },
+    { row: 8, c1: 1, c2: 2 },
+    { row: 8, c1: 3, c2: 4 },
+    { row: 8, c1: 5, c2: 6 },
+    { row: 8, c1: 7, c2: 8 },
+    { row: 8, c1: 9, c2: 10 },
+    { row: 8, c1: 11, c2: 12 },
+    { row: 8, c1: 13, c2: 14 },
+    { row: 9, c1: 0, c2: 1 },
+    { row: 9, c1: 2, c2: 3 },
+    { row: 9, c1: 4, c2: 5 },
+    { row: 9, c1: 6, c2: 7 },
+    { row: 9, c1: 8, c2: 9 },
+    { row: 9, c1: 10, c2: 11 },
+    { row: 9, c1: 12, c2: 13 },
+    { row: 10, c1: 1, c2: 2 },
+    { row: 10, c1: 3, c2: 4 },
+    { row: 10, c1: 6, c2: 7 },
+    { row: 10, c1: 8, c2: 9 },
+    { row: 10, c1: 10, c2: 11 },
+    { row: 10, c1: 12, c2: 13 },
+    { row: 11, c1: 0, c2: 1 },
+    { row: 11, c1: 2, c2: 3 },
+    { row: 11, c1: 4, c2: 5 },
+    { row: 11, c1: 12, c2: 13 },
+    { row: 12, c1: 0, c2: 1 },
+    { row: 12, c1: 2, c2: 3 },
+    { row: 12, c1: 4, c2: 5 },
+    { row: 12, c1: 6, c2: 7 },
+    { row: 12, c1: 8, c2: 9 },
+    { row: 12, c1: 10, c2: 11 },
+    { row: 12, c1: 12, c2: 13 },
+    { row: 13, c1: 0, c2: 1 },
+    { row: 13, c1: 2, c2: 3 },
+    { row: 13, c1: 4, c2: 5 },
+    { row: 13, c1: 6, c2: 7 },
+    { row: 13, c1: 8, c2: 9 },
+    { row: 13, c1: 10, c2: 11 },
+    { row: 13, c1: 12, c2: 13 },
+    { row: 14, c1: 1, c2: 2 },
+    { row: 14, c1: 3, c2: 4 },
+    { row: 14, c1: 5, c2: 6 },
+    { row: 14, c1: 7, c2: 8 },
+    { row: 14, c1: 9, c2: 10 },
+    { row: 14, c1: 11, c2: 12 },
+    { row: 14, c1: 13, c2: 14 },
+  ];
   let talkInterval = null;
   let lastCustomer = null; // avoid showing the exact same face twice in a row
   let currentCustomer = null;
@@ -1277,25 +1420,24 @@
   function pickCustomer() {
     let next;
     do {
-      next = {
-        row: Math.floor(Math.random() * SPRITE_ROWS),
-        pair: Math.floor(Math.random() * SPRITE_PAIRS_PER_ROW)
-      };
+      next = CUSTOMER_POOL[Math.floor(Math.random() * CUSTOMER_POOL.length)];
     } while (
-      lastCustomer && next.row === lastCustomer.row && next.pair === lastCustomer.pair
+      CUSTOMER_POOL.length > 1 && lastCustomer &&
+      next.row === lastCustomer.row && next.c1 === lastCustomer.c1
     );
     lastCustomer = next;
     return next;
   }
 
   function setCustomerFrame(customer, mouthOpen) {
-    const col = customer.pair * 2 + (mouthOpen ? 1 : 0);
+    const col = mouthOpen ? customer.c2 : customer.c1;
     customerSprite.style.setProperty('--cc', col);
     customerSprite.style.setProperty('--cr', customer.row);
   }
 
-  // swap mouth-closed/mouth-open frames at a loose, slightly randomized
-  // pace so a few customers on screen never fall into lockstep - stops
+  // swap mouth-closed/mouth-open frames at a slow, calm, slightly
+  // randomized pace - a gentle idle "talking" cue, not a flicker - so
+  // a few customers on screen never fall into lockstep either. Stops
   // the instant an order resolves (see successOrder/failOrder)
   function startTalking(customer) {
     clearInterval(talkInterval);
@@ -1304,7 +1446,7 @@
     talkInterval = setInterval(() => {
       mouthOpen = !mouthOpen;
       setCustomerFrame(customer, mouthOpen);
-    }, 220 + Math.random() * 120);
+    }, 700 + Math.random() * 400);
   }
 
   function stopTalking(customer) {
