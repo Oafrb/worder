@@ -36,7 +36,9 @@
     --bg: #000000;
     --fg: #ffffff;
     --notch: 6px;            /* corner notch size for stepped pixel edges */
-    --gold: #e0b94d;         /* the one deliberate color break: purchased letters */
+    --bronze: #b8743a;       /* the three deliberate color breaks: */
+    --silver: #cdd3d8;       /* purchased-letter decoration tiers, */
+    --gold: #e0b94d;         /* bought in order - bronze, then silver, then gold */
   }
   * {
     box-sizing: border-box;
@@ -619,7 +621,17 @@
     background: var(--fg);
     color: var(--bg);
   }
-  .shop-letter.owned {
+  .shop-letter.bronze {
+    background: var(--bronze);
+    color: #321c08;
+    border-color: var(--bronze);
+  }
+  .shop-letter.silver {
+    background: var(--silver);
+    color: #22282c;
+    border-color: var(--silver);
+  }
+  .shop-letter.gold {
     background: var(--gold);
     color: #3a2a00;
     border-color: var(--gold);
@@ -639,7 +651,31 @@
     opacity: 0.5;
   }
 
-  /* a purchased gold letter stays gold on the real keyboard forever */
+  /* a purchased letter's decoration tier stays on the real keyboard
+     forever - bronze, then silver, then gold, each strictly after the
+     last */
+  .key.bronze {
+    background: var(--bronze);
+    color: #321c08;
+    box-shadow: inset 0 0 0 2px rgba(50, 28, 8, 0.45);
+  }
+  .key.bronze::after { background: rgba(255, 255, 255, 0.55); }
+  .key.bronze:active, .key.bronze.pressed {
+    background: #321c08;
+    color: var(--bronze);
+  }
+
+  .key.silver {
+    background: var(--silver);
+    color: #22282c;
+    box-shadow: inset 0 0 0 2px rgba(34, 40, 44, 0.4);
+  }
+  .key.silver::after { background: rgba(255, 255, 255, 0.7); }
+  .key.silver:active, .key.silver.pressed {
+    background: #22282c;
+    color: var(--silver);
+  }
+
   .key.gold {
     background: var(--gold);
     color: #3a2a00;
@@ -849,14 +885,17 @@
   const shopGoBtn = document.getElementById('shopGoBtn');
 
   // the running coin wallet persists across days (spendable in the
-  // shop); goldLetters tracks which on-screen keys have been bought,
+  // shop); letterTier tracks each key's decoration (undefined = plain,
+  // then "bronze" -> "silver" -> "gold", bought in order), and
   // missingLetters tracks which keys start the game disabled - a
-  // missing key must be restored before it is ever eligible to go gold
-  const GOLD_LETTER_PRICE = 15;
+  // missing key must be restored before it is eligible for bronze, and
+  // each tier must be bought before the next one is offered
+  const TIER_ORDER = ["bronze", "silver", "gold"];
+  const TIER_PRICE = { bronze: 15, silver: 80, gold: 150 };
   const RESTORE_PRICE = 50;
   const MISSING_KEY_COUNT = 7;
   let walletCoins = 0;
-  const goldLetters = new Set();
+  const letterTier = {}; // letter -> "bronze" | "silver" | "gold" (absent = plain)
   const missingLetters = new Set();
 
   // day 1 starts with a handful of keys missing from the keyboard -
@@ -874,22 +913,33 @@
     });
   })();
 
+  // what buying this letter next would do: restore it, or move it up
+  // one decoration tier - null once it's already maxed out at gold
+  function nextUpgrade(letter) {
+    if (missingLetters.has(letter)) return { kind: 'restore', price: RESTORE_PRICE };
+    const tier = letterTier[letter];
+    const nextTier = tier ? TIER_ORDER[TIER_ORDER.indexOf(tier) + 1] : TIER_ORDER[0];
+    if (!nextTier) return null; // already gold, nothing left to buy
+    return { kind: 'tier', tier: nextTier, price: TIER_PRICE[nextTier] };
+  }
+
   function renderShop() {
     shopBalanceEl.textContent = walletCoins;
     shopGridEl.textContent = "";
     "abcdefghijklmnopqrstuvwxyz".split("").forEach(letter => {
-      const owned = goldLetters.has(letter);
       const missing = missingLetters.has(letter);
-      const price = missing ? RESTORE_PRICE : GOLD_LETTER_PRICE;
-      const affordable = walletCoins >= price;
+      const tier = letterTier[letter];
+      const upgrade = nextUpgrade(letter);
+      const maxed = !upgrade;
+      const affordable = !maxed && walletCoins >= upgrade.price;
 
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'shop-letter';
-      if (owned) btn.classList.add('owned');
       if (missing) btn.classList.add('missing');
-      if (!owned && !affordable) btn.classList.add('unaffordable');
-      if (owned || !affordable) btn.disabled = true;
+      if (tier) btn.classList.add(tier);
+      if (!maxed && !affordable) btn.classList.add('unaffordable');
+      if (maxed || !affordable) btn.disabled = true;
 
       const ch = document.createElement('span');
       ch.className = 'shop-letter-ch';
@@ -897,27 +947,36 @@
 
       const label = document.createElement('span');
       label.className = 'shop-letter-price';
-      label.textContent = owned ? 'OWNED' : (missing ? 'RESTORE ' : '') + price + ' ×';
+      if (maxed) {
+        label.textContent = 'GOLD';
+      } else if (upgrade.kind === 'restore') {
+        label.textContent = 'RESTORE ' + upgrade.price + ' ×';
+      } else {
+        label.textContent = upgrade.tier.toUpperCase() + ' ' + upgrade.price + ' ×';
+      }
 
       btn.append(ch, label);
 
-      if (!owned && affordable) {
+      if (!maxed && affordable) {
         btn.addEventListener('pointerdown', () => {
-          if (goldLetters.has(letter) || walletCoins < price) return;
-          walletCoins -= price;
-          if (missingLetters.has(letter)) {
+          // re-check against the live state in case of a rapid double-tap
+          const current = nextUpgrade(letter);
+          if (!current || walletCoins < current.price) return;
+          walletCoins -= current.price;
+          const keyEl = keyElsByLetter[letter];
+          if (current.kind === 'restore') {
             // this only brings the key back into use - it still has to
-            // be bought again, separately, to turn it gold
+            // be bought again, separately, to earn its first tier
             missingLetters.delete(letter);
-            const keyEl = keyElsByLetter[letter];
             if (keyEl) keyEl.classList.remove('missing');
           } else {
-            goldLetters.add(letter);
-            const keyEl = keyElsByLetter[letter];
-            if (keyEl) keyEl.classList.add('gold');
+            const prevTier = letterTier[letter];
+            if (keyEl && prevTier) keyEl.classList.remove(prevTier);
+            letterTier[letter] = current.tier;
+            if (keyEl) keyEl.classList.add(current.tier);
           }
           hapticTap();
-          renderShop(); // refresh prices/affordability/owned state
+          renderShop(); // refresh prices/affordability/tier state
         });
       }
 
