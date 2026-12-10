@@ -522,18 +522,22 @@
   .keyboard {
     /* scales with viewport width (not a flat px value) so keys keep
        growing on wide screens but never outgrow the row's own width
-       on a narrower desktop/tablet window */
-    --key-size: clamp(30px, 6vw, 58px);
+       on a narrower desktop/tablet window. the cap (62px) and the
+       container's own max-width (660px) are matched by hand: the
+       10-key top row at 62px + 9x3px gaps is 647px, which still fits
+       inside 660px with a little room to spare for rounding, right up
+       to the viewport width where the vw-based size hits that cap */
+    --key-size: clamp(32px, 6.3vw, 62px);
     display: flex;
     flex-direction: column;
     gap: 9px;
     width: 100%;
-    max-width: 620px;
+    max-width: 660px;
   }
   .kb-row {
     display: flex;
     justify-content: center;
-    gap: 4px;
+    gap: 3px;
   }
   /* each row centers independently and keys are a fixed size rather
      than stretching to fill the row, so a row with fewer keys (the
@@ -1352,7 +1356,11 @@
        row) holds at any size. rows sit close together now that each
        key is just its own glyph rather than a bordered box */
     .keyboard {
-      --key-size: clamp(30px, 9.4vw, 50px);
+      /* only the floor and growth rate matter in practice here - the
+         54px ceiling is above what any phone-width viewport under the
+         480px breakpoint actually reaches via the vw term, so it never
+         kicks in and can't introduce new overflow risk */
+      --key-size: clamp(32px, 9.6vw, 54px);
       margin-top: auto;
       gap: 8px;
       max-width: 100%;
