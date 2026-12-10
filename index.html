@@ -39,7 +39,9 @@
     --bronze: #b8743a;       /* the three deliberate color breaks: */
     --silver: #cdd3d8;       /* purchased-letter decoration tiers, */
     --gold: #e0b94d;         /* bought in order - bronze, then silver, then gold */
-    --warn: #d6453d;         /* "this key is broken, restore it first" accent */
+    --warn: #ff9f1c;         /* "this key is broken, restore it first" accent -
+                                 bright orange, not red: red reads as near-black
+                                 on this black background and was unreadable */
   }
   * {
     box-sizing: border-box;
@@ -670,9 +672,9 @@
   }
 
   .summary-wallet {
-    font-size: 0.55em;
+    font-size: 0.6em;
     letter-spacing: 1px;
-    opacity: 0.8;
+    opacity: 1;
     margin-top: 2px;
     margin-bottom: calc(var(--px) * 0.5);
     display: flex;
@@ -681,22 +683,32 @@
     gap: 4px;
   }
 
+  /* the shop overlay fills the whole screen rather than sitting centered
+     with empty space around it: title/subtitle/balance at the top, GO
+     pinned at the bottom, and the letter grid stretches to fill
+     whatever's left between them (flex:1 on .shop-grid below) so all 26
+     letters always fit with no scrollbar, on any screen */
+  .shop-overlay {
+    justify-content: flex-start;
+    padding-top: calc(var(--px) * 1.75);
+    padding-bottom: calc(var(--px) * 1.5 + env(safe-area-inset-bottom));
+  }
   .shop-sub {
-    font-size: 0.55em;
+    font-size: 0.6em;
     letter-spacing: 1px;
-    margin-bottom: calc(var(--px) * 1.25);
-    opacity: 0.85;
+    margin-bottom: calc(var(--px) * 1.1);
+    opacity: 1;
   }
   .shop-grid {
     display: grid;
     grid-template-columns: repeat(6, 1fr);
-    gap: 8px;
+    grid-auto-rows: 1fr;
+    gap: 7px;
     width: 100%;
-    max-width: 420px;
-    max-height: 42vh;
-    overflow-y: auto;
-    margin: calc(var(--px) * 0.5) 0 calc(var(--px) * 1.25);
-    padding: 4px;
+    max-width: 900px;
+    flex: 1;
+    min-height: 0;
+    margin: calc(var(--px) * 0.6) 0 calc(var(--px) * 1.1);
   }
   .shop-letter {
     position: relative;
@@ -705,9 +717,12 @@
     align-items: center;
     justify-content: center;
     gap: 4px;
-    padding: 10px 2px 7px;
+    padding: 4px 2px;
     font-family: inherit;
-    background: var(--bg);
+    /* a faint tint, not flat black, so an untouched key reads as its own
+       card against the black overlay instead of nearly disappearing into
+       it - this was the main "can't see anything" culprit */
+    background: rgba(255, 255, 255, 0.08);
     color: var(--fg);
     border: 3px solid var(--fg);
     cursor: pointer;
@@ -719,25 +734,25 @@
     );
   }
   .shop-letter-ch {
-    font-size: 0.8em;
+    font-size: 1.15em;
     line-height: 1;
   }
   .shop-letter-action {
     display: flex;
     align-items: center;
-    gap: 1px;
+    gap: 2px;
   }
   .shop-letter-action .pixel-icon {
-    transform: scale(0.6);
+    transform: scale(0.7);
   }
   .shop-letter-action-text {
-    font-size: 0.36em;
+    font-size: 0.48em;
     letter-spacing: 1px;
   }
   .shop-letter-price {
-    font-size: 0.36em;
+    font-size: 0.48em;
     letter-spacing: 1px;
-    opacity: 0.85;
+    opacity: 1;
   }
   .shop-letter:active:not(:disabled) {
     background: var(--fg);
@@ -762,7 +777,7 @@
     cursor: default;
   }
   .shop-letter.unaffordable {
-    opacity: 0.4;
+    opacity: 0.6;
   }
 
   /* a chunky top tab in the NEXT tier's color - a visual "this is what
@@ -787,16 +802,17 @@
     background: var(--gold);
   }
 
-  /* a key not yet bought back: thick dashed warning-red border marks it
-     as "broken" - unmistakably different from a merely unaffordable
+  /* a key not yet bought back: thick dashed warning-orange border marks
+     it as "broken" - unmistakably different from a merely unaffordable
      upgrade, which keeps the plain/tier look and a solid border */
   .shop-letter.missing {
+    background: rgba(255, 159, 28, 0.12);
     border-style: dashed;
     border-color: var(--warn);
     color: var(--warn);
   }
   .shop-letter.missing .shop-letter-ch {
-    opacity: 0.5;
+    opacity: 0.75;
   }
   .shop-letter.missing .shop-letter-action-text,
   .shop-letter.missing .shop-letter-price {
@@ -969,6 +985,28 @@
       font-size: 0.6em;
       padding: 15px 0;
     }
+
+    /* shop: fewer columns on a narrow phone screen so each letter stays
+       big enough to read and tap - grid-auto-rows: 1fr (set above) still
+       stretches however many rows that makes to fill all the space
+       between the header and the GO button, so it never needs to scroll */
+    .shop-overlay { padding-top: calc(var(--px) * 1.5); }
+    .shop-sub { font-size: 0.52em; margin-bottom: var(--px); }
+    .shop-grid {
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+      margin: calc(var(--px) * 0.5) 0 var(--px);
+    }
+    .shop-letter { padding: 2px; gap: 2px; }
+    .shop-letter-ch { font-size: 1em; }
+    .shop-letter-action-text, .shop-letter-price { font-size: 0.42em; }
+  }
+
+  /* wider screens: more columns so cards stay a sensible size instead of
+     stretching huge, while the grid still spreads out to use the space
+     rather than sitting as a small block in the middle of the page */
+  @media (min-width: 700px) {
+    .shop-grid { grid-template-columns: repeat(9, 1fr); }
   }
 
   /* very short viewports (iPhone SE landscape-ish heights, small phones) */
