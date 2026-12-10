@@ -517,21 +517,21 @@
     --key-size: 46px;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 9px;
     width: 100%;
     max-width: 620px;
   }
   .kb-row {
     display: flex;
     justify-content: center;
-    gap: 8px;
+    gap: 4px;
   }
   /* each row centers independently and keys are a fixed size rather
      than stretching to fill the row, so a row with fewer keys (the
      bottom letter row, and the GO/backspace row) is narrower than the
      top row - the classic tapered/"funnel" mobile-keyboard shape */
   .key {
-    background: var(--bg);
+    background: none;
     border: none;
     border-radius: 4px;
     color: var(--fg);
@@ -540,7 +540,9 @@
     padding: 8px 0;
     flex: 0 0 var(--key-size);
     width: var(--key-size);
-    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
     user-select: none;
     -webkit-user-select: none;
@@ -548,8 +550,8 @@
     text-transform: uppercase;
     /* the key's own hit-box never resizes and is never disabled, so
        typing fast - including the same key twice in a row - never
-       drops a tap; color flips instantly for feedback */
-    transition: background 0.03s linear, color 0.03s linear;
+       drops a tap; feedback lives entirely on the glyph now (see
+       .pixel-glyph below), not on the key's own box */
     position: relative;
     z-index: 1;
   }
@@ -558,14 +560,13 @@
   }
   /* the letter itself is the actual glyph artwork from the "Pixel
      Keys x16" pack (one real tile per key, set inline per-letter in
-     JS as a mask) recolored with currentColor - so it always matches
-     whatever color this key's text would otherwise be (plain white,
-     flipped on press, tinted by a bronze/silver/gold tier) without
-     this needing to know about any of those states itself. The key's
-     own box - border, background, tier pattern, pressed swap - is
-     entirely untouched, exactly as it was before this pack existed. */
+     JS as a mask) recolored with currentColor. A plain letter key has
+     no box of its own at all any more - just this glyph floating on
+     the keyboard - so press feedback below is drawn as a glow/scale
+     on the glyph's own pixel shape instead of a flash on a rectangle
+     that no longer exists. */
   .key-label.pixel-glyph {
-    width: 62%;
+    width: 68%;
     aspect-ratio: 1 / 1;
     background-color: currentColor;
     -webkit-mask-size: 100% 100%;
@@ -575,42 +576,30 @@
     -webkit-mask-position: center;
     mask-position: center;
     image-rendering: pixelated;
+    transform: scale(1);
+    filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0));
+    transition: transform 0.05s ease-out, filter 0.05s ease-out;
   }
-  .key:active,
-  .key.pressed {
-    background: var(--fg);
-    color: var(--bg);
+  /* pressing a plain letter key pops and glows its glyph in place -
+     the highlight is masked to the letter's own pixel silhouette
+     (same mask as the glyph itself), so it reads as "this key" lighting
+     up rather than a generic rectangle flashing behind it */
+  .key:active .pixel-glyph,
+  .key.pressed .pixel-glyph {
+    transform: scale(1.3);
+    filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.95))
+      drop-shadow(0 0 6px rgba(255, 255, 255, 0.65));
+    transition: transform 0.025s ease-out, filter 0.025s ease-out;
   }
   /* invisible, enlarged tap target: extends further vertically (more
      room in the row gap) than horizontally (tighter gap between
-     neighbouring keys), with no background/border so it never shows */
+     neighbouring keys now that rows sit closer together), with no
+     background/border so it never shows */
   .key::before {
     content: "";
     position: absolute;
-    inset: -7px -3px;
+    inset: -4px -1.5px;
     z-index: 0;
-  }
-  /* the "grow" cue is a separate, purely decorative ring that expands
-     outward from the key - it never touches pointer-events, so it
-     can visually spill into a neighbour without ever stealing or
-     delaying that neighbour's own taps */
-  .key::after {
-    content: "";
-    position: absolute;
-    inset: -2px;
-    border: 2px solid var(--fg);
-    border-radius: 6px;
-    opacity: 0;
-    transform: scale(1);
-    pointer-events: none;
-    z-index: 2;
-    transition: transform 0.03s ease-out, opacity 0.03s ease-out;
-  }
-  .key:active::after,
-  .key.pressed::after {
-    opacity: 1;
-    transform: scale(1.28);
-    transition: transform 0.025s ease-out, opacity 0.025s ease-out;
   }
   .key.backspace, .key.enter {
     background: var(--fg);
@@ -1272,7 +1261,6 @@
     background-position: 2px 2px;
     box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.3);
   }
-  .key.bronze::after { background: rgba(255, 255, 255, 0.55); }
   .key.bronze:active, .key.bronze.pressed {
     background-color: var(--fg);
     background-image: none;
@@ -1288,7 +1276,6 @@
     );
     box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.5);
   }
-  .key.silver::after { background: rgba(255, 255, 255, 0.7); }
   .key.silver:active, .key.silver.pressed {
     background-color: var(--fg);
     background-image: none;
@@ -1302,17 +1289,10 @@
     color: var(--bg);
     box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.35);
   }
-  .key.gold::after {
-    background: rgba(0, 0, 0, 0.3);
-    border-color: var(--bg);
-  }
   .key.gold:active, .key.gold.pressed {
     background-color: var(--bg);
     background-image: none;
     color: var(--fg);
-  }
-  .key.gold:active::after, .key.gold.pressed::after {
-    border-color: var(--fg);
   }
 
   /* a key that hasn't been bought back yet: dead and faded, same
@@ -1349,17 +1329,18 @@
     .feedback { font-size: 0.52em; margin-bottom: var(--px); }
 
     /* push the keyboard down to sit naturally at the bottom of the
-       screen, make it noticeably taller/easier to tap, with bigger
-       gaps between keys; key size scales with viewport width so the
-       funnel shape (fewer keys = narrower row) holds at any size */
+       screen, make it noticeably taller/easier to tap; key size scales
+       with viewport width so the funnel shape (fewer keys = narrower
+       row) holds at any size. rows sit close together now that each
+       key is just its own glyph rather than a bordered box */
     .keyboard {
       --key-size: clamp(26px, 7.8vw, 42px);
       margin-top: auto;
-      gap: 16px;
+      gap: 8px;
       max-width: 100%;
       padding-bottom: calc(var(--px) + env(safe-area-inset-bottom));
     }
-    .kb-row { gap: 7px; }
+    .kb-row { gap: 3px; }
     .key {
       font-size: 0.6em;
       padding: 15px 0;
