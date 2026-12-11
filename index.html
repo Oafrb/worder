@@ -1427,17 +1427,11 @@
   /* same monochrome-tier language as the shop: dither density marks
      bronze/silver, a full invert marks gold - no hue, just pattern,
      matching the shop cards these grew from */
+  /* bronze tier: the key's own background stays exactly as a normal
+     key's (untouched) - only the glyph/label colour (the "white" of
+     the key, drawn via currentColor) changes to bronze */
   .key.bronze {
-    background-color: var(--bg);
-    background-image: radial-gradient(rgba(255, 255, 255, 0.9) 1px, transparent 1px);
-    background-size: 6px 6px;
-    background-position: 2px 2px;
-    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.3);
-  }
-  .key.bronze:active, .key.bronze.pressed {
-    background-color: var(--fg);
-    background-image: none;
-    color: var(--bg);
+    color: #cd7f32;
   }
 
   .key.silver {
