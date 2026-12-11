@@ -1165,14 +1165,67 @@
   }
   .shop-grid {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    grid-auto-rows: 1fr;
-    gap: 7px;
+    /* the shop is just two big category buttons (vowel / consonant)
+       for now - the old 26-letter, per-letter tier grid is parked
+       (see .shop-letter rules below, kept for when tiers come back).
+       No flex:1/min-height:0 any more - that was for stretching many
+       rows of small letter cards to fill the overlay; a single row of
+       two big buttons instead gets a sensible capped height of its
+       own (see .shop-category-btn) so it doesn't stretch edge to edge */
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
     width: 100%;
-    max-width: 900px;
-    flex: 1;
-    min-height: 0;
+    max-width: 520px;
     margin: calc(var(--px) * 0.6) 0 calc(var(--px) * 1.1);
+  }
+  .shop-category-btn {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    aspect-ratio: 1 / 1;
+    padding: calc(var(--px) * 1.2) calc(var(--px) * 0.6);
+    font-family: inherit;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--fg);
+    border-style: solid;
+    border-width: 4px;
+    border-image-source: url('assets/frame.png');
+    border-image-slice: 8;
+    border-image-repeat: round;
+    image-rendering: pixelated;
+    cursor: pointer;
+    min-width: 0;
+  }
+  .shop-category-label {
+    font-size: 1.15em;
+    letter-spacing: 1px;
+  }
+  .shop-category-sub {
+    font-size: 0.5em;
+    letter-spacing: 1px;
+    opacity: 0.8;
+    text-align: center;
+  }
+  .shop-category-price {
+    font-size: 0.55em;
+    letter-spacing: 1px;
+  }
+  .shop-category-btn:active:not(:disabled) {
+    background: var(--fg);
+    color: var(--bg);
+  }
+  .shop-category-btn:disabled {
+    cursor: default;
+  }
+  .shop-category-btn.unaffordable {
+    opacity: 0.55;
+  }
+  @media (max-width: 480px) {
+    .shop-category-label { font-size: 0.95em; }
+    .shop-category-sub, .shop-category-price { font-size: 0.46em; }
   }
   .shop-letter {
     position: relative;
@@ -1528,8 +1581,7 @@
     .shop-sub { font-size: 0.46em; margin-bottom: calc(var(--px) * 0.75); }
     .shop-sub::after { margin-top: 6px; letter-spacing: 4px; }
     .shop-grid {
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
+      gap: 10px;
       margin: calc(var(--px) * 0.4) 0 calc(var(--px) * 0.75);
     }
     .shop-letter {
@@ -1544,12 +1596,10 @@
     .shop-letter-action-text, .shop-letter-price { font-size: 0.5em; letter-spacing: 0; }
   }
 
-  /* wider screens: more columns so cards stay a sensible size instead of
-     stretching huge, while the grid still spreads out to use the space
-     rather than sitting as a small block in the middle of the page */
-  @media (min-width: 700px) {
-    .shop-grid { grid-template-columns: repeat(9, 1fr); }
-  }
+  /* the old per-letter grid used more columns on wider screens (parked
+     along with the rest of that system - see .shop-letter above); the
+     current two-button (vowel/consonant) shop stays at 2 columns at
+     every width, set once on .shop-grid itself */
 
   /* very short viewports (iPhone SE landscape-ish heights, small phones) */
   @media (max-height: 700px) {
@@ -1640,7 +1690,7 @@
     <div class="scene-day">SHOP</div>
     <span class="pixel-icon pixel-icon-key" aria-hidden="true" style="transform: scaleX(-1);"></span>
   </div>
-  <div class="shop-sub">RESTORE BROKEN KEYS, THEN UPGRADE THEM</div>
+  <div class="shop-sub">RESTORE A RANDOM BROKEN KEY</div>
   <div class="summary-wallet"><span id="shopBalance">0</span><span class="coin-icon"></span></div>
   <div class="shop-grid" id="shopGrid"></div>
   <button type="button" class="scene-go-btn" id="shopGoBtn">GO</button>
@@ -1927,92 +1977,76 @@
   const shopGoBtn = document.getElementById('shopGoBtn');
 
   // the running coin wallet persists across days (spendable in the
-  // shop); letterTier tracks each key's decoration (undefined = plain,
-  // then "bronze" -> "silver" -> "gold", bought in order), and
-  // missingLetters tracks which keys start the game disabled - a
-  // missing key must be restored before it is eligible for bronze, and
-  // each tier must be bought before the next one is offered
+  // shop); letterTier/TIER_ORDER/TIER_PRICE/nextUpgrade are the old
+  // per-letter bronze/silver/gold decoration system - parked for now
+  // (not wired into the shop below) rather than removed, since it's
+  // coming back later. missingLetters tracks which keys are currently
+  // disabled on the keyboard.
   const TIER_ORDER = ["bronze", "silver", "gold"];
   const TIER_PRICE = { bronze: 15, silver: 80, gold: 150 };
-  const RESTORE_PRICE = 50;
-  const MISSING_KEY_COUNT = 7;
   let walletCoins = 0;
   const letterTier = {}; // letter -> "bronze" | "silver" | "gold" (absent = plain)
   const missingLetters = new Set();
 
-  // day 1 starts with a handful of keys missing from the keyboard -
-  // picked once, at random, when the page loads
-  (function pickMissingLetters() {
-    const letters = "abcdefghijklmnopqrstuvwxyz".split("");
-    for (let i = letters.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [letters[i], letters[j]] = [letters[j], letters[i]];
-    }
-    letters.slice(0, MISSING_KEY_COUNT).forEach(letter => {
-      missingLetters.add(letter);
-      const keyEl = keyElsByLetter[letter];
-      if (keyEl) keyEl.classList.add('missing');
-    });
-  })();
-
-  // what buying this letter next would do: restore it, or move it up
-  // one decoration tier - null once it's already maxed out at gold
+  // what buying a letter's next tier would do - null once it's already
+  // maxed out at gold. Not currently reachable from the shop UI (see
+  // above) but kept for when tier upgrades come back.
   function nextUpgrade(letter) {
-    if (missingLetters.has(letter)) return { kind: 'restore', price: RESTORE_PRICE };
     const tier = letterTier[letter];
     const nextTier = tier ? TIER_ORDER[TIER_ORDER.indexOf(tier) + 1] : TIER_ORDER[0];
-    if (!nextTier) return null; // already gold, nothing left to buy
-    return { kind: 'tier', tier: nextTier, price: TIER_PRICE[nextTier] };
+    if (!nextTier) return null;
+    return { tier: nextTier, price: TIER_PRICE[nextTier] };
   }
 
+  // every player starts day 1 with the same fixed set of keys missing
+  // from the keyboard - not randomized, so everyone sees the same
+  // starting layout
+  const MISSING_LETTERS_START = ["a", "d", "u", "v", "x", "z", "i", "q", "c", "s", "h"];
+  MISSING_LETTERS_START.forEach(letter => {
+    missingLetters.add(letter);
+    const keyEl = keyElsByLetter[letter];
+    if (keyEl) keyEl.classList.add('missing');
+  });
+
+  const VOWELS = new Set(["a", "e", "i", "o", "u"]);
+  const CONSONANTS = new Set("bcdfghjklmnpqrstvwxyz".split(""));
+  const SHOP_CATEGORIES = [
+    { label: "VOWEL", price: 100, letters: VOWELS },
+    { label: "CONSONANT", price: 50, letters: CONSONANTS },
+  ];
+
+  // the shop is just two big buttons: buy back a random missing vowel,
+  // or a random missing consonant - no picking which specific letter,
+  // and no tier upgrades for now
   function renderShop() {
     shopBalanceEl.textContent = walletCoins;
     shopGridEl.textContent = "";
-    "abcdefghijklmnopqrstuvwxyz".split("").forEach(letter => {
-      const missing = missingLetters.has(letter);
-      const tier = letterTier[letter];
-      const upgrade = nextUpgrade(letter);
-      const maxed = !upgrade;
-      const affordable = !maxed && walletCoins >= upgrade.price;
+
+    SHOP_CATEGORIES.forEach(cat => {
+      const missingOfType = [...missingLetters].filter(l => cat.letters.has(l));
+      const maxed = missingOfType.length === 0;
+      const affordable = !maxed && walletCoins >= cat.price;
 
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'shop-letter';
-      if (missing) btn.classList.add('missing');
-      if (tier) btn.classList.add(tier);
+      btn.className = 'shop-category-btn';
       if (!maxed && !affordable) btn.classList.add('unaffordable');
       if (maxed || !affordable) btn.disabled = true;
 
-      const ch = document.createElement('span');
-      ch.className = 'shop-letter-ch';
-      ch.textContent = letter.toUpperCase();
+      const label = document.createElement('span');
+      label.className = 'shop-category-label';
+      label.textContent = cat.label;
 
-      // icon + word together say what buying this does - restore (plus),
-      // upgrade (arrow, tinted toward the tier it leads to), or maxed
-      // (star) - never just a bare price, so the action is never ambiguous
-      const action = document.createElement('span');
-      action.className = 'shop-letter-action';
-      const icon = document.createElement('span');
-      const actionText = document.createElement('span');
-      actionText.className = 'shop-letter-action-text';
-      if (maxed) {
-        icon.className = 'pixel-icon pixel-icon-star';
-        actionText.textContent = 'MAXED';
-      } else if (upgrade.kind === 'restore') {
-        icon.className = 'pixel-icon pixel-icon-plus';
-        actionText.textContent = 'RESTORE';
-      } else {
-        icon.className = 'pixel-icon pixel-icon-arrow';
-        actionText.textContent = upgrade.tier.toUpperCase();
-      }
-      action.append(icon, actionText);
+      const sub = document.createElement('span');
+      sub.className = 'shop-category-sub';
+      sub.textContent = maxed ? 'ALL RESTORED' : `${missingOfType.length} MISSING`;
 
-      btn.append(ch, action);
+      btn.append(label, sub);
 
       if (!maxed) {
         const price = document.createElement('span');
-        price.className = 'shop-letter-price';
-        price.append(upgrade.price + " ×");
+        price.className = 'shop-category-price';
+        price.append(cat.price + " ×");
         const coinIcon = document.createElement('span');
         coinIcon.className = 'coin-icon';
         price.append(coinIcon);
@@ -2021,25 +2055,17 @@
 
       if (!maxed && affordable) {
         btn.addEventListener('pointerdown', () => {
-          // re-check against the live state in case of a rapid double-tap
-          const current = nextUpgrade(letter);
-          if (!current || walletCoins < current.price) return;
-          walletCoins -= current.price;
-          saveProgress();
+          // re-check against live state in case of a rapid double-tap
+          const stillMissing = [...missingLetters].filter(l => cat.letters.has(l));
+          if (!stillMissing.length || walletCoins < cat.price) return;
+          walletCoins -= cat.price;
+          const letter = stillMissing[Math.floor(Math.random() * stillMissing.length)];
+          missingLetters.delete(letter);
           const keyEl = keyElsByLetter[letter];
-          if (current.kind === 'restore') {
-            // this only brings the key back into use - it still has to
-            // be bought again, separately, to earn its first tier
-            missingLetters.delete(letter);
-            if (keyEl) keyEl.classList.remove('missing');
-          } else {
-            const prevTier = letterTier[letter];
-            if (keyEl && prevTier) keyEl.classList.remove(prevTier);
-            letterTier[letter] = current.tier;
-            if (keyEl) keyEl.classList.add(current.tier);
-          }
+          if (keyEl) keyEl.classList.remove('missing');
+          saveProgress();
           hapticTap();
-          renderShop(); // refresh prices/affordability/tier state
+          renderShop(); // refresh prices/affordability/counts
         });
       }
 
