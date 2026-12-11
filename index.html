@@ -2096,6 +2096,11 @@
   let dayNumber = 1;
   let dayTimeLeft = DAY_DURATION_MS;
   let dayTimerInterval = null;
+  // true once the day's clock has run out while an order was still
+  // on screen and unanswered - the day doesn't actually end until that
+  // last order is submitted (success or fail), so successOrder()/
+  // failOrder() check this instead of always starting another order
+  let dayEndPending = false;
   let servedWordsThisDay = [];
   let failedOrdersThisDay = 0;
   const COINS_PER_FAIL = 2;
@@ -2616,7 +2621,9 @@
     feedback.textContent = successReactionFor(word);
     feedback.className = "feedback success-pop";
     animateSuccessWord(word);
-    pausableSetTimeout(newOrder, 1500);
+    // this was the last order of the day (the day's clock ran out while
+    // it was still up) - end the day instead of handing out another one
+    pausableSetTimeout(dayEndPending ? endDay : newOrder, 1500);
   }
 
   // the word bounces once, then each letter jumbles off on its own
@@ -2648,7 +2655,8 @@
     feedback.textContent = failReactionRandom();
     feedback.className = "feedback fail-pop";
     animateFailWord(word);
-    pausableSetTimeout(newOrder, 2000);
+    // same end-of-day check as successOrder() above
+    pausableSetTimeout(dayEndPending ? endDay : newOrder, 2000);
   }
 
   // no message, no second chance: the word splits down the middle, each
@@ -2826,6 +2834,7 @@
   function beginDay() {
     gamePhase = 'playing';
     dayTimeLeft = DAY_DURATION_MS;
+    dayEndPending = false;
     servedWordsThisDay = [];
     failedOrdersThisDay = 0;
     orderNum = 0;
@@ -2852,8 +2861,18 @@
   function dayTick() {
     dayTimeLeft -= 250;
     if (dayTimeLeft <= 0) {
+      dayTimeLeft = 0; // don't drift negative while we wait out the last order
       clearInterval(dayTimerInterval);
-      endDay();
+      if (locked) {
+        // no order currently on screen to wait for (between orders, or
+        // mid success/fail animation already) - end the day right away
+        endDay();
+      } else {
+        // an order is still up and unanswered - keep it on screen;
+        // successOrder()/failOrder() end the day once it's resolved
+        // instead of handing out another order
+        dayEndPending = true;
+      }
     }
   }
 
@@ -2986,7 +3005,10 @@
     if (bgVideo) bgVideo.pause();
   }
   function unfreezeGameClock() {
-    dayTimerInterval = setInterval(dayTick, 250);
+    // the day's clock already ran out before the pause - don't restart
+    // it, or it'll immediately fire again and re-trigger the end-of-day
+    // check a second time; just let the pending last order play out
+    if (!dayEndPending) dayTimerInterval = setInterval(dayTick, 250);
     if (isRushOrder && timeLeft > 0) timerInterval = setInterval(tick, 100);
     resumeAllTimeouts();
     if (bgVideo && !isMuted) bgVideo.play().catch(() => {});
