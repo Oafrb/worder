@@ -1227,6 +1227,108 @@
     .shop-category-label { font-size: 0.95em; }
     .shop-category-sub, .shop-category-price { font-size: 0.46em; }
   }
+
+  /* the little pixel-art icon above each category's label (an open
+     "O" ring for VOWEL, a jagged bolt for CONSONANT - open/round vs
+     sharp/blocked, echoing how the two sound) plus a few twinkling
+     "sparkle" pixels around it for a bit of life. Still strictly
+     1-bit: the only things that move are shape (bob) and opacity
+     (twinkle), never hue - built by buildPixelIcon() in the script,
+     one <rect> per filled cell, so it stays crisp at any size. */
+  .shop-category-icon-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+  }
+  .pixel-icon-svg {
+    width: 100%;
+    height: 100%;
+    color: var(--fg);
+    shape-rendering: crispEdges;
+    animation: shop-icon-bob 2.4s ease-in-out infinite;
+  }
+  @keyframes shop-icon-bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+  .shop-sparkle {
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    background: var(--fg);
+    opacity: 0;
+    animation: shop-sparkle-twinkle 1.7s ease-in-out infinite;
+  }
+  @keyframes shop-sparkle-twinkle {
+    0%, 45% { opacity: 0; }
+    65% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  .shop-category-btn:disabled .pixel-icon-svg {
+    animation: none;
+    opacity: 0.45;
+  }
+  .shop-category-btn:disabled .shop-sparkle {
+    display: none;
+  }
+
+  /* the "you got this key!" reveal that pops up over the shop right
+     after a purchase (see showShopReveal() in the script) */
+  .shop-reveal {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 30;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .shop-reveal.visible {
+    opacity: 1;
+    transition: opacity 0.2s ease-out;
+  }
+  .shop-reveal:not(.visible) {
+    transition: opacity 0.35s ease-in;
+  }
+  .shop-reveal-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(var(--px) * 0.5);
+    padding: calc(var(--px) * 1.3) calc(var(--px) * 1.6);
+    background: var(--bg);
+    border-style: solid;
+    border-width: 5px;
+    border-image-source: url('assets/frame.png');
+    border-image-slice: 8;
+    border-image-repeat: round;
+    transform: scale(0.5) rotate(-6deg);
+  }
+  .shop-reveal.visible .shop-reveal-card {
+    animation: shop-reveal-pop 0.45s cubic-bezier(0.22, 1.7, 0.4, 1) forwards;
+  }
+  @keyframes shop-reveal-pop {
+    0% { transform: scale(0.4) rotate(-8deg); }
+    60% { transform: scale(1.18) rotate(4deg); }
+    100% { transform: scale(1) rotate(0deg); }
+  }
+  .shop-reveal-label {
+    font-size: 0.6em;
+    letter-spacing: 3px;
+    opacity: 0.85;
+  }
+  /* two classes to match (and, being later in the stylesheet, win
+     over) .key-label.pixel-glyph's own 88%-of-parent width rule -
+     this tile needs a fixed size instead, since its parent is a
+     shrink-wrapped popup card rather than a keyboard row */
+  .shop-reveal-key.pixel-glyph {
+    width: 80px;
+    height: 80px;
+  }
   .shop-letter {
     position: relative;
     display: flex;
@@ -1694,6 +1796,15 @@
   <div class="summary-wallet"><span id="shopBalance">0</span><span class="coin-icon"></span></div>
   <div class="shop-grid" id="shopGrid"></div>
   <button type="button" class="scene-go-btn" id="shopGoBtn">GO</button>
+  <!-- pops up over the shop for a moment right after a purchase, showing
+       the actual restored key's own pixel-art glyph so it's clear what
+       was just bought (see showShopReveal() in the script) -->
+  <div class="shop-reveal" id="shopReveal" aria-hidden="true">
+    <div class="shop-reveal-card">
+      <span class="shop-reveal-label">RESTORED</span>
+      <span class="key-label pixel-glyph shop-reveal-key" id="shopRevealKey"></span>
+    </div>
+  </div>
 </div>
 
 <!-- pause: a plain full-screen cover, independent of the day/summary/
@@ -1926,6 +2037,41 @@
     return 'letter';
   }
 
+  // a very faint, wordless "mumble" blip - used once per mouth-flap
+  // while a customer's order is being read out (see startTalking()),
+  // so the order "speaks" in parallel with its text typing itself out
+  // and the customer's mouth animating. A random pitch per blip plus a
+  // muffling lowpass filter keeps it reading as babble, not a note.
+  function playBabbleBlip() {
+    if (isMuted) return;
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const filter = audioCtx.createBiquadFilter();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    const pitch = 160 + Math.random() * 220; // a different "syllable" each time
+    osc.frequency.setValueAtTime(pitch, now);
+    osc.frequency.exponentialRampToValueAtTime(pitch * (0.75 + Math.random() * 0.3), now + 0.08);
+    filter.type = 'lowpass';
+    filter.frequency.value = 850; // muffled, not a clean tone
+    // deliberately very quiet - this is background chatter, not a cue
+    // the player needs to react to
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.03, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  }
+
   function runKeyAction(target) {
     if (isPaused) return;
     if (target.dataset.action === 'enter') submit();
@@ -1975,6 +2121,8 @@
   const shopBalanceEl = document.getElementById('shopBalance');
   const shopGridEl = document.getElementById('shopGrid');
   const shopGoBtn = document.getElementById('shopGoBtn');
+  const shopRevealEl = document.getElementById('shopReveal');
+  const shopRevealKeyEl = document.getElementById('shopRevealKey');
 
   // the running coin wallet persists across days (spendable in the
   // shop); letterTier/TIER_ORDER/TIER_PRICE/nextUpgrade are the old
@@ -2010,10 +2158,86 @@
 
   const VOWELS = new Set(["a", "e", "i", "o", "u"]);
   const CONSONANTS = new Set("bcdfghjklmnpqrstvwxyz".split(""));
-  const SHOP_CATEGORIES = [
-    { label: "VOWEL", price: 100, letters: VOWELS },
-    { label: "CONSONANT", price: 50, letters: CONSONANTS },
+
+  // tiny 10x10 1-bit pixel-art icons for the two shop buttons below -
+  // an open ring ("O", a wide-open vowel mouth) vs a jagged bolt (a
+  // sharp, blocked consonant sound) so the two read differently at a
+  // glance even in silhouette alone. Built into real pixel-grid <svg>
+  // rects by buildPixelIcon(), not an image asset.
+  const VOWEL_ICON_BITMAP = [
+    "0011111100",
+    "0111111110",
+    "1110000111",
+    "1100000011",
+    "1100000011",
+    "1100000011",
+    "1100000011",
+    "1110000111",
+    "0111111110",
+    "0011111100",
   ];
+  const CONSONANT_ICON_BITMAP = [
+    "0000001100",
+    "0000011000",
+    "0000110000",
+    "0001100000",
+    "0011111100",
+    "0000110000",
+    "0001100000",
+    "0011000000",
+    "0110000000",
+    "1100000000",
+  ];
+
+  // one <rect> per filled cell, in a viewBox sized to the grid itself
+  // so it scales crisply (shape-rendering: crispEdges in CSS) to
+  // whatever pixel size the button needs, same idea as the keyboard's
+  // own pixel-glyph letters but drawn directly instead of masked from
+  // a PNG, since these two icons are original artwork, not keyboard keys
+  function buildPixelIcon(bitmap) {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const rows = bitmap.length, cols = bitmap[0].length;
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${cols} ${rows}`);
+    svg.classList.add('pixel-icon-svg');
+    svg.setAttribute('aria-hidden', 'true');
+    bitmap.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        if (row[x] !== '1') continue;
+        const rect = document.createElementNS(svgNS, 'rect');
+        rect.setAttribute('x', x);
+        rect.setAttribute('y', y);
+        rect.setAttribute('width', 1);
+        rect.setAttribute('height', 1);
+        rect.setAttribute('fill', 'currentColor');
+        svg.append(rect);
+      }
+    });
+    return svg;
+  }
+
+  const SHOP_CATEGORIES = [
+    { label: "VOWEL", price: 100, letters: VOWELS, icon: VOWEL_ICON_BITMAP },
+    { label: "CONSONANT", price: 50, letters: CONSONANTS, icon: CONSONANT_ICON_BITMAP },
+  ];
+
+  // the "you got it!" popup shown right after a purchase - the actual
+  // restored letter's own pixel-art key glyph (same artwork/mask as on
+  // the keyboard itself), popping in over the shop for a moment
+  let shopRevealTimeout = null;
+  function showShopReveal(letter) {
+    clearTimeout(shopRevealTimeout);
+    shopRevealKeyEl.style.webkitMaskImage = `url('assets/keys/pxkw_${letter}.png')`;
+    shopRevealKeyEl.style.maskImage = `url('assets/keys/pxkw_${letter}.png')`;
+    // restart the pop animation even if a reveal is already mid-flight
+    // (a quick double-buy shouldn't freeze on the first letter's pose)
+    shopRevealEl.classList.remove('visible');
+    void shopRevealEl.offsetWidth;
+    shopRevealEl.classList.add('visible');
+    shopRevealTimeout = setTimeout(() => {
+      shopRevealEl.classList.remove('visible');
+    }, 1100);
+  }
 
   // the shop is just two big buttons: buy back a random missing vowel,
   // or a random missing consonant - no picking which specific letter,
@@ -2033,6 +2257,21 @@
       if (!maxed && !affordable) btn.classList.add('unaffordable');
       if (maxed || !affordable) btn.disabled = true;
 
+      const iconWrap = document.createElement('span');
+      iconWrap.className = 'shop-category-icon-wrap';
+      iconWrap.append(buildPixelIcon(cat.icon));
+      // a few twinkling pixel "sparkles" scattered around the icon -
+      // purely decorative, opacity-only (still 1-bit), each on its own
+      // delay so they don't all blink in lockstep
+      [[-6, -6], [34, -4], [-4, 34]].forEach(([left, top], i) => {
+        const sparkle = document.createElement('span');
+        sparkle.className = 'shop-sparkle';
+        sparkle.style.left = left + 'px';
+        sparkle.style.top = top + 'px';
+        sparkle.style.animationDelay = (i * 0.45) + 's';
+        iconWrap.append(sparkle);
+      });
+
       const label = document.createElement('span');
       label.className = 'shop-category-label';
       label.textContent = cat.label;
@@ -2041,7 +2280,7 @@
       sub.className = 'shop-category-sub';
       sub.textContent = maxed ? 'ALL RESTORED' : `${missingOfType.length} MISSING`;
 
-      btn.append(label, sub);
+      btn.append(iconWrap, label, sub);
 
       if (!maxed) {
         const price = document.createElement('span');
@@ -2065,6 +2304,7 @@
           if (keyEl) keyEl.classList.remove('missing');
           saveProgress();
           hapticTap();
+          showShopReveal(letter);
           renderShop(); // refresh prices/affordability/counts
         });
       }
@@ -2299,6 +2539,9 @@
     talkInterval = setInterval(() => {
       mouthOpen = !mouthOpen;
       setCustomerFrame(customer, mouthOpen);
+      // a faint babble "syllable" each time the mouth opens, so the
+      // order sounds like it's being spoken while it types itself out
+      if (mouthOpen) playBabbleBlip();
     }, 175 + Math.random() * 100); // quadruple speed of the old 700-1100ms pace
     talkStopTimeout = setTimeout(() => {
       clearInterval(talkInterval);
