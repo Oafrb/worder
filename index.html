@@ -2495,6 +2495,7 @@
   ];
   let talkInterval = null;
   let talkStopTimeout = null;
+  let babbleTimeouts = []; // pausable-timeout handles for the current order's babble (see scheduleOrderBabble)
   let lastCustomer = null; // avoid showing the exact same face twice in a row
   let currentCustomer = null;
   // every face served today, so none repeats until the pool is reset
@@ -2539,9 +2540,6 @@
     talkInterval = setInterval(() => {
       mouthOpen = !mouthOpen;
       setCustomerFrame(customer, mouthOpen);
-      // a faint babble "syllable" each time the mouth opens, so the
-      // order sounds like it's being spoken while it types itself out
-      if (mouthOpen) playBabbleBlip();
     }, 175 + Math.random() * 100); // quadruple speed of the old 700-1100ms pace
     talkStopTimeout = setTimeout(() => {
       clearInterval(talkInterval);
@@ -2550,9 +2548,35 @@
     }, 1000);
   }
 
+  // cancels any babble blips still waiting to fire for the order that's
+  // being left behind - called whenever that order's text is replaced
+  // or it resolves early (see stopTalking)
+  function clearBabble() {
+    babbleTimeouts.forEach(t => { clearTimeout(t.handle); pausableTimeouts.delete(t); });
+    babbleTimeouts = [];
+  }
+
+  // one faint babble blip per word of the order's prompt line ("I WANT
+  // A "X", "Y""), each timed to land exactly when that word's own text
+  // starts animating in (appendAnimatedChars/setPromptText stagger each
+  // character by 18ms) - so the babble tracks how long the order's text
+  // takes to read out, not the customer's mouth-flap animation, which
+  // runs on its own fixed, order-length-independent cadence/duration.
+  function scheduleOrderBabble(orderText) {
+    clearBabble();
+    const words = orderText.trim().split(/\s+/).filter(Boolean);
+    let offset = 0;
+    words.forEach(word => {
+      const delayMs = offset * 18; // matches that word's first character's own animation-delay
+      babbleTimeouts.push(pausableSetTimeout(playBabbleBlip, delayMs));
+      offset += word.length + 1; // +1 for the space that followed it
+    });
+  }
+
   function stopTalking(customer) {
     clearInterval(talkInterval);
     clearTimeout(talkStopTimeout);
+    clearBabble();
     talkInterval = null;
     talkStopTimeout = null;
     if (customer) setCustomerFrame(customer, false); // settle on mouth-closed
@@ -2764,6 +2788,7 @@
     setPromptText(requiredLetters, doubleLetter);
     setAllergyText(forbiddenLetters);
     setMinLengthText(minWordLength);
+    scheduleOrderBabble(promptText.textContent);
 
     // only rush orders are timed now - a normal order gives the player
     // as long as they need, the bar is hidden entirely and nothing is
