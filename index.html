@@ -3151,6 +3151,16 @@
     clearInterval(dayTimerInterval);
     stopTalking(currentCustomer);
     gameContentEl.classList.add('hidden');
+    // fade the background video back out now, the same way it fades in
+    // once in beginDay() - otherwise it would sit at full opacity,
+    // fixed behind the summary/shop screens, and flash through the
+    // instant those screens start their own fade-out on the way to the
+    // next day's intro card (the overlay briefly goes semi-transparent
+    // during that transition, revealing whatever's behind it at full
+    // brightness). Hiding it here instead gives it the full gap between
+    // now and whenever the player eventually moves on to fade out
+    // cleanly well before that handoff happens.
+    if (bgVideo) bgVideo.classList.remove('visible');
     setTimeout(showSummary, 600);
   }
 
@@ -3345,6 +3355,10 @@
     playPauseBtn.classList.remove('paused');
     pauseOverlayEl.classList.remove('visible');
     gameContentEl.classList.add('hidden');
+    // same reason as endDay() above - don't leave the video sitting at
+    // full opacity behind the restart confirmation, where it would
+    // flash through while that overlay fades out into day 1's intro
+    if (bgVideo) bgVideo.classList.remove('visible');
     setTimeout(() => startDayIntro(1), 500);
   });
 
