@@ -925,12 +925,16 @@
      its own */
   /* every GO/SHOP/BACK button across the day-intro, day-end recap,
      shop, pause and restart screens shares one consistent shape: a
-     plain, slightly-rounded white corner and border - never the
-     assets/frame.png pixel-art tile, which is reserved for the
-     customer's own order ticket and portrait only - plus the same
-     pixel font, padding/letter-spacing and margin-top. Only the fill
-     flips between the primary (solid) and secondary (outlined)
-     action. */
+     chunky, genuinely-1-bit stepped pixel corner - a real PNG
+     (assets/ui/btn-frame.png) drawn pixel-by-pixel and hand-checked
+     for exact left/right and top/bottom symmetry, applied the same
+     way border-image already works elsewhere in this file, never a
+     CSS border-radius curve. This is a dedicated button-only asset;
+     assets/frame.png stays reserved for the customer's own order
+     ticket/portrait. A separate bit of JS (snapButtonBoxes) rounds
+     each button's rendered width/height to a whole pixel, because a
+     fractional box width is what was splitting the left/right 9-slice
+     corners unevenly. */
   .scene-go-btn,
   .scene-secondary-btn {
     margin-top: calc(var(--px) * 1.1);
@@ -939,13 +943,25 @@
     font-size: 0.6em;
     letter-spacing: 2.5px;
     cursor: pointer;
+    box-sizing: border-box;
     border-style: solid;
-    border-width: 3px;
-    border-color: var(--fg);
-    border-radius: 10px;
+    border-width: 16px;
+    border-image-source: url('assets/ui/btn-frame.png');
+    border-image-slice: 16;
+    border-image-repeat: stretch;
+    image-rendering: pixelated;
+    /* without this, the button's own fill colour bleeds out under the
+       border strip (background-clip defaults to border-box) and washes
+       out the asset's transparent notch corners - same colour behind
+       and in front, so the chunky stepped corner silently vanishes */
+    background-clip: padding-box;
+  }
+  @media (max-width: 480px) {
+    .scene-go-btn, .scene-secondary-btn { border-width: 12px; padding: 10px 26px; }
   }
   .scene-go-btn {
     background: var(--fg);
+    background-clip: padding-box;
     color: var(--bg);
   }
   /* only the very first "start the day" GO button gently blinks to
@@ -956,6 +972,7 @@
   }
   .scene-go-btn:active {
     background: var(--bg);
+    background-clip: padding-box;
     color: var(--fg);
   }
 
@@ -964,10 +981,12 @@
      clearly reads as the lower-priority option */
   .scene-secondary-btn {
     background: var(--bg);
+    background-clip: padding-box;
     color: var(--fg);
   }
   .scene-secondary-btn:active {
     background: var(--fg);
+    background-clip: padding-box;
     color: var(--bg);
   }
 
@@ -1246,11 +1265,15 @@
     padding: calc(var(--px) * 1.2) calc(var(--px) * 0.6);
     font-family: inherit;
     background: rgba(255, 255, 255, 0.08);
+    background-clip: padding-box;
     color: var(--fg);
+    box-sizing: border-box;
     border-style: solid;
-    border-width: 3px;
-    border-color: var(--fg);
-    border-radius: 12px;
+    border-width: 16px;
+    border-image-source: url('assets/ui/btn-frame.png');
+    border-image-slice: 16;
+    border-image-repeat: stretch;
+    image-rendering: pixelated;
     cursor: pointer;
     min-width: 0;
   }
@@ -1270,6 +1293,7 @@
   }
   .shop-category-btn:active:not(:disabled) {
     background: var(--fg);
+    background-clip: padding-box;
     color: var(--bg);
   }
   .shop-category-btn:disabled {
@@ -2393,6 +2417,37 @@
 
       shopGridEl.append(btn);
     });
+    snapButtonBoxes();
+  }
+
+  // every GO/SHOP/BACK-style button and the two shop category buttons
+  // carry a 9-slice pixel border (assets/ui/btn-frame.png). If the
+  // button's own rendered width or height isn't a whole number of
+  // pixels - which text-driven auto-sizing produces all the time -
+  // the browser splits that 9-slice unevenly between the left/right
+  // (or top/bottom) corners, breaking the symmetry. This clears any
+  // earlier snap, lets the browser size the button naturally again,
+  // then locks it to the nearest whole pixel.
+  function snapButtonBoxes() {
+    const els = document.querySelectorAll('.scene-go-btn, .scene-secondary-btn, .shop-category-btn');
+    els.forEach(el => { el.style.width = ''; el.style.height = ''; });
+    els.forEach(el => {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return; // not visible right now - nothing to snap yet
+      el.style.width = Math.round(r.width) + 'px';
+      el.style.height = Math.round(r.height) + 'px';
+    });
+  }
+  let snapResizeTimeout = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(snapResizeTimeout);
+    snapResizeTimeout = setTimeout(snapButtonBoxes, 150);
+  });
+  // the pixel font loads async - the very first snap can land before
+  // it swaps in (still measuring the fallback monospace), so re-snap
+  // once it's actually ready, if the browser supports telling us that
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(snapButtonBoxes).catch(() => {});
   }
 
   // the background clip can silently pause itself on some mobile browsers
@@ -3551,6 +3606,7 @@
   // still gets the one-time welcome scene; a returning player skips
   // straight to their saved day's intro card instead of seeing "welcome"
   // again and being reset back to day 1.
+  snapButtonBoxes();
   const saved = loadProgress();
   if (saved) {
     dayNumber = saved.dayNumber;
