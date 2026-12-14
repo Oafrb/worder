@@ -1020,51 +1020,52 @@
     .day-panel { border-width: 5px; padding: calc(var(--px) * 1.1) calc(var(--px) * 0.9); }
   }
 
-  /* --- day-progression ("week") screen --- */
+  /* --- day-progression ("week") screen ---
+     each day marker is real pixel art lifted straight from the
+     reference asset sheet (a numbered circle per day 1-5, and a
+     checkmark circle for "done") - never a CSS border-radius circle,
+     which renders with a smooth anti-aliased curve. Same mask-image +
+     currentColor technique as the on-screen keyboard's own letter
+     glyphs (.pixel-glyph), so it's strictly 1-bit and stays crisp at
+     any size. */
   .week-days {
     display: flex;
     gap: 10px;
-    margin: calc(var(--px) * 0.6) 0 calc(var(--px) * 1.1);
+    margin: calc(var(--px) * 0.6) 0 calc(var(--px) * 1.3);
   }
-  .week-day-circle {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+  .week-day-icon {
     width: 40px;
     height: 40px;
-    border-radius: 50%;
-    border: 2px solid var(--fg);
-    font-size: 0.6em;
-    letter-spacing: 0;
+    flex: none;
+    background-color: var(--fg);
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    image-rendering: pixelated;
   }
-  /* a day already finished this week: filled solid, with a small
-     pixel checkmark instead of its number */
-  .week-day-circle.done {
-    background: var(--fg);
-    color: var(--bg);
+  /* the day just ticked off: a quick scale-pop as its icon swaps from
+     its number to the checkmark */
+  @keyframes day-tick-pop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.35); }
+    100% { transform: scale(1); }
   }
-  .week-day-circle.done .week-day-num { display: none; }
-  .week-day-circle.done::after {
-    content: "";
-    position: absolute;
-    width: 11px;
-    height: 6px;
-    border-left: 2px solid var(--bg);
-    border-bottom: 2px solid var(--bg);
-    transform: rotate(-45deg) translate(1px, -1px);
+  .week-day-icon.tick {
+    animation: day-tick-pop 0.35s ease-out;
   }
-  /* the day about to start: outlined like a future day, but pulses
-     gently so it reads as "next", the same blink used on the very
-     first GO button */
-  .week-day-circle.next {
-    animation: blink-text 1.8s ease-in-out infinite;
+  /* the day about to start: a sharp couple of flickers (opacity only,
+     never a colour change, to stay 1-bit) rather than a smooth fade,
+     so it reads as "new day starting" */
+  @keyframes day-next-flicker {
+    0%, 100% { opacity: 1; }
+    20% { opacity: 0.25; }
+    40% { opacity: 1; }
+    60% { opacity: 0.25; }
+    80% { opacity: 1; }
   }
-  .week-sub {
-    font-size: 0.55em;
-    letter-spacing: 2px;
-    opacity: 0.85;
-    margin-bottom: calc(var(--px) * 0.5);
+  .week-day-icon.flicker {
+    animation: day-next-flicker 0.4s steps(1, end);
   }
 
   /* --- in-game top bar: play/pause, mute, restart --- */
@@ -1888,16 +1889,16 @@
   </div>
 </div>
 
-<!-- day-progression screen: shown between finishing a day (from either
-     the recap or the shop) and the next day's "DAY N" card - a plain
-     black week-at-a-glance of which days are done, which one's next,
-     and how many are left until the week resets. No bordered panel
-     here on purpose, unlike the two screens above. -->
+<!-- day-progression screen: a brief, hands-off transition shown between
+     finishing a day (from either the recap or the shop) and the next
+     day's "DAY N" card - just long enough to register the day that
+     was just ticked off and the next one lighting up, then it fades
+     itself out and moves on - no button, nothing to press. -->
 <div class="scene-overlay week-overlay" id="weekOverlay">
-  <div class="scene-day" id="weekTitle">WEEK 1</div>
-  <div class="week-days" id="weekDays"></div>
-  <div class="week-sub" id="weekSub">4 DAYS LEFT THIS WEEK</div>
-  <button type="button" class="scene-go-btn" id="weekStartBtn">START DAY</button>
+  <div class="day-panel">
+    <div class="scene-day" id="weekTitle">WEEK 1</div>
+    <div class="week-days" id="weekDays"></div>
+  </div>
 </div>
 
 <!-- pause: a plain full-screen cover, independent of the day/summary/
@@ -2220,8 +2221,6 @@
   const weekOverlayEl = document.getElementById('weekOverlay');
   const weekTitleEl = document.getElementById('weekTitle');
   const weekDaysEl = document.getElementById('weekDays');
-  const weekSubEl = document.getElementById('weekSub');
-  const weekStartBtn = document.getElementById('weekStartBtn');
   const WEEK_LENGTH = 5; // days per week, shown on the day-progression screen
 
   // the running coin wallet persists across days (spendable in the
@@ -3395,53 +3394,64 @@
     document.addEventListener('keydown', onKeyAdvance);
   }
 
+  // each day marker's icon is a real pixel-art asset lifted from the
+  // reference sheet - its own number while upcoming, swapped for a
+  // checkmark once it's done - never drawn as a CSS circle
+  function weekIconUrl(dayIndex, done) {
+    return done ? "assets/week/day-done.png" : `assets/week/day-${dayIndex}.png`;
+  }
+  function setWeekIcon(el, dayIndex, done) {
+    const url = `url('${weekIconUrl(dayIndex, done)}')`;
+    el.style.webkitMaskImage = url;
+    el.style.maskImage = url;
+  }
+
   // the day-progression screen shown right after finishing a day (from
   // either the recap or the shop) and before the next day's "DAY N"
-  // card - a plain black week-at-a-glance: which days this week are
-  // already done, which one's next, and how many are left before the
-  // week resets. n is the day about to start (already incremented by
-  // advance() above).
+  // card - a brief, hands-off transition (no button): it fades in,
+  // ticks the just-finished day off, flickers the next one to life,
+  // then fades itself out and moves straight on. n is the day about
+  // to start (already incremented by advance() above).
   function showWeekProgress(n) {
     const weekNum = Math.floor((n - 1) / WEEK_LENGTH) + 1;
     const dayInWeek = ((n - 1) % WEEK_LENGTH) + 1; // 1..WEEK_LENGTH
+    // the day that just finished, within THIS week's row of icons -
+    // absent when a new week just started (that day was in last
+    // week's row, already off-screen)
+    const justFinishedIdx = dayInWeek > 1 ? dayInWeek - 1 : null;
     weekTitleEl.textContent = "WEEK " + weekNum;
-    const daysLeft = WEEK_LENGTH - dayInWeek;
-    weekSubEl.textContent = daysLeft > 0
-      ? daysLeft + " DAY" + (daysLeft > 1 ? "S" : "") + " LEFT THIS WEEK"
-      : "LAST DAY OF THE WEEK";
 
     weekDaysEl.textContent = "";
+    const iconEls = {};
     for (let i = 1; i <= WEEK_LENGTH; i++) {
-      const circle = document.createElement('div');
-      circle.className = 'week-day-circle';
-      if (i < dayInWeek) circle.classList.add('done');
-      else if (i === dayInWeek) circle.classList.add('next');
-      const num = document.createElement('span');
-      num.className = 'week-day-num';
-      num.textContent = i;
-      circle.append(num);
-      weekDaysEl.append(circle);
+      const icon = document.createElement('div');
+      icon.className = 'week-day-icon';
+      const alreadyDone = i < (justFinishedIdx || dayInWeek);
+      setWeekIcon(icon, i, alreadyDone);
+      iconEls[i] = icon;
+      weekDaysEl.append(icon);
     }
 
     weekOverlayEl.classList.add('visible');
-    let started = false;
-    function onStart() {
-      if (started) return;
-      started = true;
-      cleanup();
-      hapticTap();
+
+    const timeouts = [];
+    if (justFinishedIdx) {
+      timeouts.push(setTimeout(() => {
+        const el = iconEls[justFinishedIdx];
+        setWeekIcon(el, justFinishedIdx, true);
+        el.classList.add('tick');
+        hapticTap();
+      }, 400));
+    }
+    timeouts.push(setTimeout(() => {
+      iconEls[dayInWeek].classList.add('flicker');
+    }, justFinishedIdx ? 750 : 300));
+    timeouts.push(setTimeout(() => {
       weekOverlayEl.classList.remove('visible');
-      setTimeout(() => startDayIntro(n), 500);
-    }
-    function onKeyStart(e) {
-      if (e.key === "Enter") onStart();
-    }
-    function cleanup() {
-      weekStartBtn.removeEventListener('pointerdown', onStart);
-      document.removeEventListener('keydown', onKeyStart);
-    }
-    weekStartBtn.addEventListener('pointerdown', onStart);
-    document.addEventListener('keydown', onKeyStart);
+    }, 1500));
+    timeouts.push(setTimeout(() => {
+      startDayIntro(n);
+    }, 2200));
   }
 
   // --- top bar: play/pause, mute, restart ---
