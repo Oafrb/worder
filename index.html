@@ -749,6 +749,16 @@
     opacity: 1;
     pointer-events: auto;
   }
+  /* small "WEEK n" line above the main DAY n / DAY n COMPLETE title -
+     the day number below it is always 1-WEEK_LENGTH within that week
+     rather than climbing forever, so this is what actually shows
+     which week that reset day belongs to */
+  .week-label {
+    font-size: 0.5em;
+    letter-spacing: 2px;
+    opacity: 0.75;
+    margin-bottom: calc(var(--px) * 0.5);
+  }
   .scene-day {
     font-size: 1.3em;
     letter-spacing: 3px;
@@ -1788,6 +1798,19 @@
     opacity: 0.22;
     pointer-events: none;
   }
+  /* the moment a key is bought back in the shop, its glyph gets a
+     quick blocky pop instead of silently snapping straight from
+     dimmed to full-opacity with no feedback at all - triggered by JS
+     adding this class right after .missing comes off */
+  @keyframes key-restore-pop {
+    0%   { opacity: 0.22; transform: scale(0.6); }
+    35%  { opacity: 1; transform: scale(1.4); }
+    65%  { transform: scale(0.88); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  .key-label.restore-pop {
+    animation: key-restore-pop 0.4s steps(6, end);
+  }
 
   /* tighten everything up on phone-width screens so the whole game
      fits without scrolling, keyboard included */
@@ -1935,6 +1958,7 @@
 <!-- day-start title card: black, fades in "DAY n", waits for GO -->
 <div class="scene-overlay" id="sceneOverlay">
   <div class="day-panel">
+    <div class="week-label" id="sceneWeekLabel">WEEK 1</div>
     <div class="scene-day" id="sceneDayText">DAY 1</div>
     <button type="button" class="scene-go-btn" id="sceneGoBtn">GO</button>
   </div>
@@ -1943,6 +1967,7 @@
 <!-- end-of-day recap: words served, letter counts, coins earned -->
 <div class="scene-overlay summary-overlay" id="summaryOverlay">
   <div class="day-panel">
+    <div class="week-label" id="summaryWeekLabel">WEEK 1</div>
     <div class="scene-day" id="summaryTitle">DAY 1 COMPLETE</div>
     <div class="summary-list" id="summaryList"></div>
     <div class="summary-coins"><span id="summaryCoinsSign">+</span><span id="summaryCoins">0</span><span class="coin-icon"></span></div>
@@ -2321,8 +2346,10 @@
   const introDecorEl = document.getElementById('introDecor');
   const sceneOverlayEl = document.getElementById('sceneOverlay');
   const sceneDayTextEl = document.getElementById('sceneDayText');
+  const sceneWeekLabelEl = document.getElementById('sceneWeekLabel');
   const summaryOverlayEl = document.getElementById('summaryOverlay');
   const summaryTitleEl = document.getElementById('summaryTitle');
+  const summaryWeekLabelEl = document.getElementById('summaryWeekLabel');
   const summaryListEl = document.getElementById('summaryList');
   const summaryCoinsEl = document.getElementById('summaryCoins');
   const summaryCoinsSignEl = document.getElementById('summaryCoinsSign');
@@ -2341,6 +2368,20 @@
   const weekTitleEl = document.getElementById('weekTitle');
   const weekDaysEl = document.getElementById('weekDays');
   const WEEK_LENGTH = 5; // days per week, shown on the day-progression screen
+  // every absolute day number maps onto a week number plus a 1..WEEK_LENGTH
+  // day-within-that-week - day 6 is week 2's day 1, day 11 is week 3's
+  // day 1, and so on, used anywhere the game shows "WEEK n" alongside
+  // a day count that resets instead of climbing forever
+  function weekInfo(n) {
+    return {
+      weekNum: Math.floor((n - 1) / WEEK_LENGTH) + 1,
+      dayInWeek: ((n - 1) % WEEK_LENGTH) + 1,
+    };
+  }
+  // day 5 of every week (5, 10, 15, ...) is that week's hard day
+  function isHardDay(n) {
+    return weekInfo(n).dayInWeek === WEEK_LENGTH;
+  }
 
   // the running coin wallet persists across days (spendable in the
   // shop); letterTier/TIER_ORDER/TIER_PRICE/nextUpgrade are the old
@@ -2531,7 +2572,15 @@
           const letter = stillMissing[Math.floor(Math.random() * stillMissing.length)];
           missingLetters.delete(letter);
           const keyEl = keyElsByLetter[letter];
-          if (keyEl) keyEl.classList.remove('missing');
+          if (keyEl) {
+            keyEl.classList.remove('missing');
+            const glyph = keyEl.querySelector('.key-label');
+            if (glyph) {
+              glyph.classList.remove('restore-pop');
+              void glyph.offsetWidth; // restart the pop even on a same-letter re-buy (shouldn't happen, but cheap to guard)
+              glyph.classList.add('restore-pop');
+            }
+          }
           saveProgress();
           hapticTap();
           showShopReveal(letter);
@@ -2939,6 +2988,13 @@
   // picked equally among them
   const MODIFIER_WEIGHTS = { extraLetters: 3, allergy: 3, doubleLetter: 1, minLength: 3 };
   function pickModifierCount(day) {
+    // day 5 of every week is that week's hard day: a bare order (just
+    // the one baseline required letter and nothing else) never comes
+    // up, so every order that day carries at least one extra ask on
+    // top of it
+    if (isHardDay(day)) {
+      return Math.random() < 0.55 ? 1 : 2;
+    }
     let p0, p1;
     if (day <= 1)       { p0 = 0.55; p1 = 0.40; }
     else if (day === 2) { p0 = 0.40; p1 = 0.45; }
@@ -2953,6 +3009,15 @@
     const count = pickModifierCount(day);
     const pool = MODIFIER_KINDS.slice();
     const active = new Set();
+    // the hard day's extra ask is always an allergy at minimum - "a
+    // letter and an allergy" when that's the only extra ask, or "an
+    // allergy and a minimum length"/doubled letter/second letter when
+    // a second slot is also rolled - never a hard day with no allergy
+    // clause at all
+    if (isHardDay(day)) {
+      active.add("allergy");
+      pool.splice(pool.indexOf("allergy"), 1);
+    }
     while (active.size < count && pool.length) {
       // weighted pick without replacement, so a lightly-weighted kind
       // (doubleLetter) comes up less often than the rest, instead of
@@ -2989,23 +3054,32 @@
     return chosen;
   }
 
-  // 1 letter normally; 2 (mostly) or 3 (rarely) only when "extraLetters"
-  // is one of this order's active modifiers. Always toward common
-  // letters for fairness, and never a letter whose key is currently
-  // missing, since the player would have no way to type it. Letters
-  // already asked for earlier today are weighted down rather than
-  // excluded outright - each prior use this day roughly halves its
-  // chance again, so a repeat can still happen but gets steadily less
-  // likely the more a day has already leaned on that same letter.
-  // day 1 keeps every order down to exactly one required letter, so
-  // the very first day never piles multiple letter-asks on the
-  // player at once - day 2 opens up the normal "2 letters" case,
-  // day 3 onward opens up the rare "3 letters" case too, matching
-  // the modifier system's own existing ceiling
-  function maxRequiredLettersForDay(day) {
-    if (day <= 1) return 1;
-    if (day === 2) return 2;
-    return 3;
+  // 1 letter normally; more only when "extraLetters" is one of this
+  // order's active modifiers. Always toward common letters for
+  // fairness, and never a letter whose key is currently missing,
+  // since the player would have no way to type it. Letters already
+  // asked for earlier today are weighted down rather than excluded
+  // outright - each prior use this day roughly halves its chance
+  // again, so a repeat can still happen but gets steadily less likely
+  // the more a day has already leaned on that same letter.
+  // the ceiling itself scales with the WEEK, not the day: week 1
+  // never asks for more than 1 letter at once, week 2 opens up a 2nd,
+  // week 3 a 3rd, and so on - every week raises the ceiling by
+  // exactly one, with no cap of its own (pool size is the only real
+  // limit, same as before)
+  function maxRequiredLettersForWeek(weekNum) {
+    return weekNum;
+  }
+  // once a 2nd (or later) letter is possible, each one beyond the
+  // first is progressively rarer rather than every count up to the
+  // week's ceiling being equally likely - so a high-week order still
+  // mostly asks for 2 letters, with 3, 4... as steadily escalating
+  // rare cases instead of the common one
+  function pickExtraLetterCount(cap) {
+    if (cap <= 1) return 1; // week 1: the ceiling itself is 1, so extraLetters can't add a 2nd yet
+    let count = 2;
+    while (count < cap && Math.random() < 0.35) count++;
+    return count;
   }
   function pickRequiredLetters(active, day) {
     const common = "aeioustrnlmdcpgbhfy".split("");
@@ -3013,8 +3087,8 @@
     if (pool.length < 3) {
       pool = "abcdefghijklmnopqrstuvwxyz".split("").filter(l => !missingLetters.has(l));
     }
-    const cap = maxRequiredLettersForDay(day);
-    const count = !active.has("extraLetters") ? 1 : Math.min(cap, Math.random() < 0.7 ? 2 : 3);
+    const cap = maxRequiredLettersForWeek(weekInfo(day).weekNum);
+    const count = !active.has("extraLetters") ? 1 : pickExtraLetterCount(cap);
     const weight = l => Math.pow(0.45, letterUsedCountToday[l] || 0);
     return weightedPickWithoutReplacement(pool, weight, Math.min(count, pool.length));
   }
@@ -3391,7 +3465,9 @@
 
   function startDayIntro(n) {
     gamePhase = 'intro';
-    sceneDayTextEl.textContent = "DAY " + n;
+    const { weekNum, dayInWeek } = weekInfo(n);
+    sceneWeekLabelEl.textContent = "WEEK " + weekNum;
+    sceneDayTextEl.textContent = "DAY " + dayInWeek;
     sceneOverlayEl.classList.add('visible');
     snapPixelBorders();
 
@@ -3486,7 +3562,9 @@
     const penalty = failedOrdersThisDay * COINS_PER_FAIL;
     const coinTotal = earned - penalty;
 
-    summaryTitleEl.textContent = "DAY " + dayNumber + " COMPLETE";
+    const { weekNum, dayInWeek } = weekInfo(dayNumber);
+    summaryWeekLabelEl.textContent = "WEEK " + weekNum;
+    summaryTitleEl.textContent = "DAY " + dayInWeek + " COMPLETE";
     summaryCoinsSignEl.textContent = coinTotal < 0 ? "-" : "+";
     summaryCoinsEl.textContent = Math.abs(coinTotal);
 
