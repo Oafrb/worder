@@ -924,12 +924,13 @@
      player must press it (or Enter) to move on, nothing advances on
      its own */
   /* every GO/SHOP/BACK button across the day-intro, day-end recap,
-     shop, pause and restart screens shares one consistent shape: the
-     same slightly-rounded pixel-art corner as the panels themselves
-     (assets/frame.png border-image, never a smooth CSS border-radius
-     curve), the same pixel font, the same padding/letter-spacing and
-     the same margin-top - only the fill flips between the primary
-     (solid) and secondary (outlined) action */
+     shop, pause and restart screens shares one consistent shape: a
+     plain, slightly-rounded white corner and border - never the
+     assets/frame.png pixel-art tile, which is reserved for the
+     customer's own order ticket and portrait only - plus the same
+     pixel font, padding/letter-spacing and margin-top. Only the fill
+     flips between the primary (solid) and secondary (outlined)
+     action. */
   .scene-go-btn,
   .scene-secondary-btn {
     margin-top: calc(var(--px) * 1.1);
@@ -939,17 +940,9 @@
     letter-spacing: 2.5px;
     cursor: pointer;
     border-style: solid;
-    border-width: 5px;
-    /* a <button>'s UA stylesheet gives it its own non-currentColor
-       border-color by default, unlike a plain div - spelling it out
-       keeps the border legible (as a plain white rectangle) on the
-       rare chance the pixel frame image itself can't load, instead of
-       silently vanishing against a black secondary button */
+    border-width: 3px;
     border-color: var(--fg);
-    border-image-source: url('assets/frame.png');
-    border-image-slice: 8;
-    border-image-repeat: round;
-    image-rendering: pixelated;
+    border-radius: 10px;
   }
   .scene-go-btn {
     background: var(--fg);
@@ -986,11 +979,10 @@
     opacity: 0.85;
   }
 
-  /* the bordered card the day-end recap and the shop each sit inside -
-     same pixel-art double-line/dotted-corner frame already used for
-     the shop's own category buttons and its purchase-reveal card
-     (assets/frame.png), just scaled up to wrap a whole screen's worth
-     of content instead of one small button */
+  /* the bordered card the day-intro, day-end recap, shop, pause and
+     restart screens each sit inside - a thick, plain, slightly-rounded
+     white border, never the assets/frame.png pixel-art tile (that
+     stays reserved for the customer's own order ticket/portrait) */
   .day-panel {
     position: relative;
     display: flex;
@@ -1002,17 +994,15 @@
     overflow-y: auto;
     padding: calc(var(--px) * 1.6) calc(var(--px) * 1.4);
     border-style: solid;
-    border-width: 9px;
-    border-image-source: url('assets/frame.png');
-    border-image-slice: 8;
-    border-image-repeat: round;
-    image-rendering: pixelated;
+    border-width: 4px;
+    border-color: var(--fg);
+    border-radius: 16px;
   }
   .shop-panel {
     max-width: 560px;
   }
   @media (max-width: 480px) {
-    .day-panel { border-width: 7px; padding: calc(var(--px) * 1.1) calc(var(--px) * 0.9); }
+    .day-panel { border-width: 3px; border-radius: 12px; padding: calc(var(--px) * 1.1) calc(var(--px) * 0.9); }
   }
 
   /* --- day-progression ("week") screen ---
@@ -1258,11 +1248,9 @@
     background: rgba(255, 255, 255, 0.08);
     color: var(--fg);
     border-style: solid;
-    border-width: 4px;
-    border-image-source: url('assets/frame.png');
-    border-image-slice: 8;
-    border-image-repeat: round;
-    image-rendering: pixelated;
+    border-width: 3px;
+    border-color: var(--fg);
+    border-radius: 12px;
     cursor: pointer;
     min-width: 0;
   }
@@ -1369,10 +1357,9 @@
     padding: calc(var(--px) * 1.3) calc(var(--px) * 1.6);
     background: var(--bg);
     border-style: solid;
-    border-width: 5px;
-    border-image-source: url('assets/frame.png');
-    border-image-slice: 8;
-    border-image-repeat: round;
+    border-width: 3px;
+    border-color: var(--fg);
+    border-radius: 12px;
     transform: scale(0.5) rotate(-6deg);
   }
   .shop-reveal.visible .shop-reveal-card {
