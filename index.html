@@ -944,6 +944,76 @@
     height: 0.85em;
   }
 
+  /* --- celebration bursts: RUSH!/COMBO! text and coin particles ---
+     a fixed full-screen layer sitting above the game content (but
+     below the black scene-overlay cards) so a burst can fly well past
+     the bounds of whatever it spawned from without getting clipped */
+  .fx-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .fx-text {
+    position: absolute;
+    left: 0;
+    top: 0;
+    /* centers the text on its spawn point, then the fly animation's
+       own translate takes over from there */
+    transform: translate(-50%, -50%);
+    font-family: 'Press Start 2P', monospace;
+    font-size: 0.65em;
+    letter-spacing: 1px;
+    white-space: nowrap;
+    will-change: transform, opacity;
+    animation:
+      fx-text-fly var(--fx-dur, 0.9s) steps(9, end) var(--fx-delay, 0s) both,
+      fx-text-flicker 0.1s steps(2, end) infinite;
+  }
+  @media (max-width: 480px) {
+    .fx-text { font-size: 0.58em; }
+  }
+  /* travels from the spawn point out to --dx/--dy (set per-particle in
+     JS) while shrinking slightly and fading out entirely by the end -
+     comfortably inside the ~1.5s gap before the next order appears */
+  @keyframes fx-text-fly {
+    0%   { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    70%  { opacity: 1; }
+    100% {
+      transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.85);
+      opacity: 0;
+    }
+  }
+  /* the quick white/grey/black strobe itself - black against this
+     game's black background reads as the text blinking fully off for
+     an instant, which is the point: a hard 1-bit flicker, never a
+     smooth fade between the three */
+  @keyframes fx-text-flicker {
+    0%   { color: #fff; }
+    34%  { color: #9a9a9a; }
+    67%  { color: #000; }
+    100% { color: #fff; }
+  }
+  .fx-coin {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1.3em;
+    height: 1.3em;
+    transform: translate(-50%, -50%);
+    will-change: transform, opacity;
+    animation: fx-coin-fly var(--fx-dur, 0.8s) steps(8, end) var(--fx-delay, 0s) both;
+  }
+  @keyframes fx-coin-fly {
+    0%   { transform: translate(-50%, -50%) rotate(0deg) scale(1); opacity: 1; }
+    70%  { opacity: 1; }
+    100% {
+      transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)) scale(0.8);
+      opacity: 0;
+    }
+  }
+
   /* shared GO button for the day-intro, shop and day-end scenes: the
      player must press it (or Enter) to move on, nothing advances on
      its own */
@@ -1945,6 +2015,11 @@
 
   <div class="keyboard" id="keyboard"></div>
 
+  <!-- celebration particles (RUSH!/COMBO! text bursts, coin bursts) -
+       a fixed full-screen layer so a burst can fly past the edges of
+       whatever spawned it; see spawnTextBurst()/spawnCoinBurst() -->
+  <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
+
 </div>
 
 <!-- one-time welcome scene, shown before Day 1 only: fades in, types
@@ -2337,6 +2412,7 @@
   const rushBadge = document.getElementById('rushBadge');
   const orderTicketEl = document.querySelector('.order-ticket');
   const feedback = document.getElementById('feedback');
+  const fxLayerEl = document.getElementById('fxLayer');
   const customerSprite = document.getElementById('customerSprite');
   const timerBar = document.getElementById('timerBar');
 
@@ -3267,6 +3343,59 @@
     return FAIL_REACTIONS[Math.floor(Math.random() * FAIL_REACTIONS.length)];
   }
 
+  // spawns `count` copies of `text` at anchorEl's center, each flying
+  // outward in its own direction (spread evenly around a circle, with
+  // a little randomness so they don't look mechanically even) and
+  // fading out well before the ~1.5s gap to the next order is up.
+  // Shared by the RUSH and COMBO call-outs below - same look, just a
+  // different word/count/spread.
+  function spawnTextBurst(text, count, anchorEl, { minDist = 50, maxDist = 90, duration = 0.9 } = {}) {
+    if (!anchorEl) return;
+    const rect = anchorEl.getBoundingClientRect();
+    const originX = rect.left + rect.width / 2;
+    const originY = rect.top + rect.height / 2;
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement('div');
+      el.className = 'fx-text';
+      el.textContent = text;
+      const angle = (Math.PI * 2 * i) / count + (Math.random() * 0.5 - 0.25);
+      const dist = minDist + Math.random() * (maxDist - minDist);
+      el.style.left = originX + 'px';
+      el.style.top = originY + 'px';
+      el.style.setProperty('--dx', (Math.cos(angle) * dist).toFixed(1) + 'px');
+      el.style.setProperty('--dy', (Math.sin(angle) * dist).toFixed(1) + 'px');
+      el.style.setProperty('--fx-dur', duration + 's');
+      el.style.setProperty('--fx-delay', (Math.random() * 0.12).toFixed(2) + 's');
+      fxLayerEl.appendChild(el);
+      setTimeout(() => el.remove(), (duration + 0.15) * 1000);
+    }
+  }
+
+  // same idea, but little coin sprites instead of text - used for the
+  // long-word bonus, bursting out from the order ticket itself rather
+  // than the word the player typed
+  function spawnCoinBurst(count, anchorEl, { minDist = 45, maxDist = 85, duration = 0.8 } = {}) {
+    if (!anchorEl) return;
+    const rect = anchorEl.getBoundingClientRect();
+    const originX = rect.left + rect.width / 2;
+    const originY = rect.top + rect.height / 2;
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement('div');
+      el.className = 'fx-coin coin-icon';
+      const angle = (Math.PI * 2 * i) / count + (Math.random() * 0.5 - 0.25);
+      const dist = minDist + Math.random() * (maxDist - minDist);
+      el.style.left = originX + 'px';
+      el.style.top = originY + 'px';
+      el.style.setProperty('--dx', (Math.cos(angle) * dist).toFixed(1) + 'px');
+      el.style.setProperty('--dy', (Math.sin(angle) * dist).toFixed(1) + 'px');
+      el.style.setProperty('--rot', ((Math.random() * 240 - 120)).toFixed(0) + 'deg');
+      el.style.setProperty('--fx-dur', duration + 's');
+      el.style.setProperty('--fx-delay', (Math.random() * 0.1).toFixed(2) + 's');
+      fxLayerEl.appendChild(el);
+      setTimeout(() => el.remove(), (duration + 0.15) * 1000);
+    }
+  }
+
   function successOrder(word) {
     locked = true;
     clearInterval(timerInterval);
@@ -3276,6 +3405,19 @@
     feedback.textContent = successReactionFor(word);
     feedback.className = "feedback success-pop";
     animateSuccessWord(word);
+    // a rush order served in time gets a little scattering burst of
+    // "RUSH" call-outs flying out from the word, same spirit as the
+    // rush badge/timer that was already on-screen for it
+    if (isRushOrder) spawnTextBurst('RUSH', 6, inputDisplay, { minDist: 60, maxDist: 130, duration: 1.1 });
+    // an order that stacked an extra letter ask and/or an allergy
+    // clause on top of its baseline ask reads as a little "combo" -
+    // either one on its own earns the call-out, not just both together
+    if (requiredLetters.length > 1 || forbiddenLetters.length > 0) {
+      spawnTextBurst('COMBO', 3, inputDisplay, { minDist: 40, maxDist: 80, duration: 0.85 });
+    }
+    // a long served word gets a little handful of coins bursting out
+    // of the order ticket itself, on top of the usual coin tally
+    if (bonus) spawnCoinBurst(6, orderTicketEl);
     // this was the last order of the day (the day's clock ran out while
     // it was still up) - end the day instead of handing out another one
     pausableSetTimeout(dayEndPending ? endDay : newOrder, 1500);
