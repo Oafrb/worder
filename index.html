@@ -1454,10 +1454,21 @@
     border-image-slice: 16;
     border-image-repeat: stretch;
     image-rendering: pixelated;
-    transform: scale(0.5) rotate(-6deg);
   }
   .shop-reveal.visible .shop-reveal-card {
     animation: shop-reveal-pop 0.45s steps(6, end) forwards;
+  }
+  /* the animation above only applies while .shop-reveal has .visible -
+     once the reveal starts fading back out, that class (and the
+     animation with it) is gone, so without an explicit resting pose
+     here the card would instantly snap back to the plain pre-animation
+     declaration that used to sit on .shop-reveal-card above (half size,
+     tilted) for the entire fade-out, undoing the pop right as the card
+     is meant to be settled. Leaving it at its natural identity
+     transform (the animation's own 100% keyframe) means the fade-out
+     holds the settled pose with nothing left to snap. */
+  .shop-reveal-card {
+    transform: scale(1) rotate(0deg);
   }
   @keyframes shop-reveal-pop {
     0% { transform: scale(0.4) rotate(-8deg); }
@@ -2418,9 +2429,18 @@
   }
 
   const SHOP_CATEGORIES = [
-    { label: "VOWEL", price: 100, letters: VOWELS, icon: VOWEL_ICON_BITMAP },
-    { label: "CONSONANT", price: 50, letters: CONSONANTS, icon: CONSONANT_ICON_BITMAP },
+    { key: "vowel", label: "VOWEL", basePrice: 20, letters: VOWELS, icon: VOWEL_ICON_BITMAP },
+    { key: "consonant", label: "CONSONANT", basePrice: 10, letters: CONSONANTS, icon: CONSONANT_ICON_BITMAP },
   ];
+  // each category's own price doubles with every purchase FROM THAT
+  // category - buying a vowel doubles only the next vowel's price,
+  // the consonant price is untouched until a consonant is bought.
+  // Not persisted across a reload, same as missingLetters itself: both
+  // reset to their fixed starting state together.
+  const shopPurchaseCount = { vowel: 0, consonant: 0 };
+  function shopPrice(cat) {
+    return cat.basePrice * Math.pow(2, shopPurchaseCount[cat.key]);
+  }
 
   // the "you got it!" popup shown right after a purchase - the actual
   // restored letter's own pixel-art key glyph (same artwork/mask as on
@@ -2451,7 +2471,8 @@
     SHOP_CATEGORIES.forEach(cat => {
       const missingOfType = [...missingLetters].filter(l => cat.letters.has(l));
       const maxed = missingOfType.length === 0;
-      const affordable = !maxed && walletCoins >= cat.price;
+      const price = shopPrice(cat);
+      const affordable = !maxed && walletCoins >= price;
 
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -2485,18 +2506,22 @@
       btn.append(iconWrap, label, sub);
 
       if (!maxed) {
-        const price = document.createElement('span');
-        price.className = 'shop-category-price';
-        price.textContent = cat.price + " COINS";
-        btn.append(price);
+        const priceEl = document.createElement('span');
+        priceEl.className = 'shop-category-price';
+        priceEl.textContent = price + " COINS";
+        btn.append(priceEl);
       }
 
       if (!maxed && affordable) {
         btn.addEventListener('pointerdown', () => {
           // re-check against live state in case of a rapid double-tap
+          // (also re-reads the live price in case another tab/purchase
+          // already bumped it)
           const stillMissing = [...missingLetters].filter(l => cat.letters.has(l));
-          if (!stillMissing.length || walletCoins < cat.price) return;
-          walletCoins -= cat.price;
+          const livePrice = shopPrice(cat);
+          if (!stillMissing.length || walletCoins < livePrice) return;
+          walletCoins -= livePrice;
+          shopPurchaseCount[cat.key]++;
           const letter = stillMissing[Math.floor(Math.random() * stillMissing.length)];
           missingLetters.delete(letter);
           const keyEl = keyElsByLetter[letter];
