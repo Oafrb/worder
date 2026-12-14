@@ -2344,6 +2344,11 @@
   let servedWordsThisDay = [];
   let failedOrdersThisDay = 0;
   const COINS_PER_FAIL = 2;
+  // how many orders today have already asked for each letter - used to
+  // weight that letter down for the rest of the day (see
+  // pickRequiredLetters) so the same letter doesn't keep coming back
+  // around within one day, without banning repeats outright
+  let letterUsedCountToday = {};
   let gamePhase = 'intro'; // 'intro' | 'playing' | 'summary'
 
   const TOTAL_SQUARES = 20;
@@ -2698,10 +2703,34 @@
     return active;
   }
 
+  // weighted pick without replacement - each candidate's weight comes
+  // from weightFn, re-totaled after every pick so already-chosen
+  // letters can't come up again within the same call
+  function weightedPickWithoutReplacement(pool, weightFn, count) {
+    const remaining = pool.slice();
+    const chosen = [];
+    while (chosen.length < count && remaining.length) {
+      const weights = remaining.map(weightFn);
+      const total = weights.reduce((sum, w) => sum + w, 0);
+      let roll = Math.random() * total;
+      let idx = 0;
+      while (idx < remaining.length - 1 && roll >= weights[idx]) {
+        roll -= weights[idx];
+        idx++;
+      }
+      chosen.push(remaining.splice(idx, 1)[0]);
+    }
+    return chosen;
+  }
+
   // 1 letter normally; 2 (mostly) or 3 (rarely) only when "extraLetters"
   // is one of this order's active modifiers. Always toward common
   // letters for fairness, and never a letter whose key is currently
-  // missing, since the player would have no way to type it.
+  // missing, since the player would have no way to type it. Letters
+  // already asked for earlier today are weighted down rather than
+  // excluded outright - each prior use this day roughly halves its
+  // chance again, so a repeat can still happen but gets steadily less
+  // likely the more a day has already leaned on that same letter.
   function pickRequiredLetters(active) {
     const common = "aeioustrnlmdcpgbhfy".split("");
     let pool = common.filter(l => !missingLetters.has(l));
@@ -2709,12 +2738,8 @@
       pool = "abcdefghijklmnopqrstuvwxyz".split("").filter(l => !missingLetters.has(l));
     }
     const count = !active.has("extraLetters") ? 1 : (Math.random() < 0.7 ? 2 : 3);
-    const chosen = [];
-    while (chosen.length < Math.min(count, pool.length)) {
-      const letter = pool[Math.floor(Math.random() * pool.length)];
-      if (!chosen.includes(letter)) chosen.push(letter);
-    }
-    return chosen;
+    const weight = l => Math.pow(0.45, letterUsedCountToday[l] || 0);
+    return weightedPickWithoutReplacement(pool, weight, Math.min(count, pool.length));
   }
 
   // one of the required letters must show up twice - only when this
@@ -2764,6 +2789,9 @@
 
     const activeModifiers = pickActiveModifiers(dayNumber);
     requiredLetters = pickRequiredLetters(activeModifiers);
+    requiredLetters.forEach(l => {
+      letterUsedCountToday[l] = (letterUsedCountToday[l] || 0) + 1;
+    });
     doubleLetter = pickDoubleLetter(activeModifiers, requiredLetters);
     forbiddenLetters = pickForbiddenLetters(activeModifiers, requiredLetters);
     minWordLength = pickMinLength(activeModifiers, requiredLetters, doubleLetter);
@@ -3106,6 +3134,7 @@
     servedWordsThisDay = [];
     failedOrdersThisDay = 0;
     orderNum = 0;
+    letterUsedCountToday = {}; // fresh letter-repeat weighting each new day
     usedCustomersToday.clear(); // fresh set of faces allowed each new day
     // which order number becomes today's one rush order - 1, 2 or 3, so
     // it's very likely to actually come up within a normal day's run of
