@@ -958,16 +958,22 @@
        the left, and the label visibly reads as left-of-center. Shaving
        that same amount off the right padding pulls the visual center
        of the actual glyphs back to the middle of the button. */
-    padding: 12px calc(34px - 2.5px) 12px 34px;
+    /* everything below (padding, width, font-size, letter-spacing,
+       border-width) is the original full-size button scaled down by
+       the same ~0.6 factor together, so the shrunk button keeps the
+       same proportions - and the padding still cancels out
+       letter-spacing's trailing gap the same way as before, just at
+       the smaller scale. */
+    padding: 7px calc(20px - 1.5px) 7px 20px;
     /* a fixed width rather than one driven by each label's own length -
        GO is two characters and SHOP/BACK/CANCEL are longer, so without
        this they'd render as visibly different-sized buttons stacked
        right on top of each other */
-    width: 230px;
+    width: 138px;
     max-width: 100%;
     font-family: inherit;
-    font-size: 0.6em;
-    letter-spacing: 2.5px;
+    font-size: 0.36em;
+    letter-spacing: 1.5px;
     cursor: pointer;
     box-sizing: border-box;
     /* flex-centered rather than relying on text-align, so the label
@@ -977,7 +983,7 @@
     align-items: center;
     justify-content: center;
     border-style: solid;
-    border-width: 16px;
+    border-width: 10px;
     border-image-source: url('assets/ui/btn-frame.png');
     border-image-slice: 16;
     border-image-repeat: stretch;
@@ -989,7 +995,7 @@
     background-clip: padding-box;
   }
   @media (max-width: 480px) {
-    .scene-go-btn, .scene-secondary-btn { border-width: 12px; padding: 10px calc(26px - 2.5px) 10px 26px; width: 190px; }
+    .scene-go-btn, .scene-secondary-btn { border-width: 7px; padding: 6px calc(16px - 1.5px) 6px 16px; width: 114px; }
   }
   .scene-go-btn {
     background: var(--fg);
