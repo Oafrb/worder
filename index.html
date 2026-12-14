@@ -378,7 +378,7 @@
   /* the whole ticket gets a faster, tighter border pulse too, so the
      urgency reads even if you glance past the badge text */
   .order-ticket.rush {
-    animation: rush-ticket-pulse 0.5s ease-in-out infinite;
+    animation: rush-ticket-pulse 0.5s steps(1, end) infinite;
   }
   @keyframes rush-ticket-pulse {
     0%, 100% { border-color: var(--fg); }
@@ -393,7 +393,7 @@
   .order-ticket .char-in {
     display: inline-block;
     opacity: 0;
-    animation: char-jiggle-in 0.4s ease-out both;
+    animation: char-jiggle-in 0.4s steps(5, end) both;
   }
   @keyframes char-jiggle-in {
     0%   { opacity: 0; transform: translateY(-6px) rotate(-8deg) scale(0.7); }
@@ -469,7 +469,7 @@
   /* grows big and holds there for a beat before the letters start
      jumbling apart, instead of bouncing straight back down */
   .current-word.success-bounce {
-    animation: word-bounce 0.42s cubic-bezier(.34, 1.56, .64, 1) both;
+    animation: word-bounce 0.42s steps(6, end) both;
   }
   @keyframes word-bounce {
     0%   { transform: scale(1); }
@@ -478,7 +478,7 @@
     100% { transform: scale(1.3); }
   }
   .current-word.success-falling .word-letter {
-    animation: letter-fall 0.65s ease-in both;
+    animation: letter-fall 0.65s steps(7, end) both;
     animation-delay: var(--delay);
   }
   /* a faint bright-green glow as each letter drifts away and fades -
@@ -495,12 +495,12 @@
      the order is lost, no retry */
   .current-word.fail-fade .word-letter.half-left {
     --dir: -1;
-    animation: letter-split-fade 0.7s ease-in both;
+    animation: letter-split-fade 0.7s steps(7, end) both;
     animation-delay: var(--delay);
   }
   .current-word.fail-fade .word-letter.half-right {
     --dir: 1;
-    animation: letter-split-fade 0.7s ease-in both;
+    animation: letter-split-fade 0.7s steps(7, end) both;
     animation-delay: var(--delay);
   }
   /* a flash-invert (never a color) reads as the "wrong" jolt, strictly
@@ -529,7 +529,7 @@
      for a miss - and fades out again with the rest of the order */
   .feedback.success-pop,
   .feedback.fail-pop {
-    animation: feedback-pop-in 0.3s ease-out both;
+    animation: feedback-pop-in 0.3s steps(4, end) both;
   }
   .feedback.success-pop { color: var(--fg); }
   /* a miss gets the same red box as an allergic letter - the game's
@@ -669,7 +669,7 @@
   }
   .game-content.hidden > * {
     opacity: 0;
-    transition: opacity 0.35s ease-out;
+    transition: opacity 0.35s steps(4, end);
     pointer-events: none;
   }
 
@@ -692,36 +692,41 @@
   /* pops in once when the day loads, then settles into a slow, gentle
      rhythmic bounce for as long as the order screen is up */
   .game-content:not(.hidden) h1 {
-    animation: text-pop-in 0.5s ease-out 0.1s both,
-      h1-bounce 1.5s ease-in-out 0.6s infinite;
+    animation: text-pop-in 0.5s steps(6, end) 0.1s both,
+      h1-bounce 1.5s linear 0.6s infinite;
   }
+  /* a sharp couple-pixel hop, held at each position rather than
+     drifting through every value in between - adjacent stops share
+     the same value so the jump between them is instant, giving a
+     square-wave "hold, hop, hold" instead of a smooth float */
   @keyframes h1-bounce {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-6px); }
+    0%, 28% { transform: translateY(0); }
+    30%, 58% { transform: translateY(-6px); }
+    60%, 100% { transform: translateY(0); }
   }
   .game-content:not(.hidden) .customer-portrait,
   .game-content:not(.hidden) .order-ticket {
-    animation: box-pop-in 0.45s ease-out both;
+    animation: box-pop-in 0.45s steps(6, end) both;
   }
   /* a rush order still gets the normal pop-in, then keeps pulsing for
      as long as it's up - needs this higher-specificity override since
      it shares the "animation" shorthand with the plain pop-in rule
      above */
   .game-content:not(.hidden) .order-ticket.rush {
-    animation: box-pop-in 0.45s ease-out, rush-ticket-pulse 0.5s ease-in-out 0.45s infinite;
+    animation: box-pop-in 0.45s steps(6, end), rush-ticket-pulse 0.5s steps(1, end) 0.45s infinite;
   }
   .game-content:not(.hidden) .midsection {
-    animation: text-pop-in 0.5s ease-out 0.22s both;
+    animation: text-pop-in 0.5s steps(6, end) 0.22s both;
   }
   /* the keyboard waits for the whole order screen above to land
      (portrait + ticket pop, then its text settles) before it pops
      in itself - a clear two-beat "order screen, then keyboard"
      sequence rather than everything arriving at once */
   .game-content:not(.hidden) .keyboard {
-    animation: box-pop-in 0.45s ease-out 0.65s both;
+    animation: box-pop-in 0.45s steps(6, end) 0.65s both;
   }
   .game-content:not(.hidden) .key-label {
-    animation: text-pop-in 0.4s ease-out 0.85s both;
+    animation: text-pop-in 0.4s steps(6, end) 0.85s both;
   }
 
   /* full-screen black title cards: the day intro and the day-end recap */
@@ -738,7 +743,7 @@
     padding: calc(var(--px) * 2);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.7s ease-in-out;
+    transition: opacity 0.7s steps(6, end);
   }
   .scene-overlay.visible {
     opacity: 1;
@@ -782,7 +787,7 @@
   .intro-overlay .char-in {
     display: inline-block;
     opacity: 0;
-    animation: intro-char-jiggle-in 0.55s ease-out both;
+    animation: intro-char-jiggle-in 0.55s steps(5, end) both;
   }
   @keyframes intro-char-jiggle-in {
     0%   { opacity: 0; transform: translateY(-2px) rotate(-2deg) scale(0.92); }
@@ -895,9 +900,19 @@
     align-items: center;
     justify-content: center;
   }
+  /* the day's coin total gets its own little delayed pop, landing a
+     beat after the panel itself - the one number on this screen worth
+     making an entrance */
+  .scene-overlay.visible .summary-coins {
+    animation: panel-pop-in 0.3s steps(5, end) 0.25s both;
+  }
+  /* opacity-only, never scale - a scale here would momentarily land
+     on a non-integer size and blur this button's pixel-stepped
+     border, and a hard on/off blink reads more 1-bit anyway than a
+     smooth breathing scale would */
   @keyframes blink-text {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.55; transform: scale(1.04); }
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
   }
 
   /* little pixel coin: an 8x8 hand-drawn sprite (chunky filled disc
@@ -968,7 +983,7 @@
      draw the eye - the shop's and the day-end recap's GO buttons stay
      solid, since dimming them read as if they'd gone disabled/greyed */
   #sceneGoBtn {
-    animation: blink-text 1.8s ease-in-out infinite;
+    animation: blink-text 1.8s steps(1, end) infinite;
   }
   .scene-go-btn:active {
     background: var(--bg);
@@ -999,9 +1014,10 @@
   }
 
   /* the bordered card the day-intro, day-end recap, shop, pause and
-     restart screens each sit inside - a thick, plain, slightly-rounded
-     white border, never the assets/frame.png pixel-art tile (that
-     stays reserved for the customer's own order ticket/portrait) */
+     restart screens each sit inside - the same chunky 1-bit stepped-
+     pixel border as the buttons (assets/ui/btn-frame.png), never the
+     assets/frame.png pixel-art tile (that stays reserved for the
+     customer's own order ticket/portrait) */
   .day-panel {
     position: relative;
     display: flex;
@@ -1025,6 +1041,20 @@
   }
   @media (max-width: 480px) {
     .day-panel { border-width: 12px; padding: calc(var(--px) * 1.1) calc(var(--px) * 0.9); }
+  }
+  /* a little extra pop as each card lands - a blocky couple-step
+     overshoot rather than a smooth scale-up, so the panel itself
+     reads as "arriving" rather than just appearing with its overlay's
+     fade. Settles back to exactly scale(1) well before the border's
+     own pixel-snap (snapPixelBorders) ever needs to re-measure it. */
+  .scene-overlay.visible .day-panel {
+    animation: panel-pop-in 0.35s steps(5, end) both;
+  }
+  @keyframes panel-pop-in {
+    0%   { opacity: 0; transform: scale(0.85); }
+    40%  { opacity: 1; transform: scale(1.05); }
+    70%  { transform: scale(0.98); }
+    100% { opacity: 1; transform: scale(1); }
   }
 
   /* --- day-progression ("week") screen ---
@@ -1059,7 +1089,7 @@
     100% { transform: scale(1); }
   }
   .week-day-icon.tick {
-    animation: day-tick-pop 0.35s ease-out;
+    animation: day-tick-pop 0.35s steps(5, end);
   }
   /* the day about to start: a sharp couple of flickers (opacity only,
      never a colour change, to stay 1-bit) rather than a smooth fade,
@@ -1330,11 +1360,14 @@
     height: 100%;
     color: var(--fg);
     shape-rendering: crispEdges;
-    animation: shop-icon-bob 2.4s ease-in-out infinite;
+    animation: shop-icon-bob 2.4s linear infinite;
   }
+  /* same square-wave trick as h1-bounce: hold, hop, hold - no smooth
+     drift through the values in between */
   @keyframes shop-icon-bob {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-3px); }
+    0%, 45% { transform: translateY(0); }
+    50%, 95% { transform: translateY(-3px); }
+    100% { transform: translateY(0); }
   }
   .shop-sparkle {
     position: absolute;
@@ -1342,7 +1375,7 @@
     height: 3px;
     background: var(--fg);
     opacity: 0;
-    animation: shop-sparkle-twinkle 1.7s ease-in-out infinite;
+    animation: shop-sparkle-twinkle 1.7s steps(1, end) infinite;
   }
   @keyframes shop-sparkle-twinkle {
     0%, 45% { opacity: 0; }
@@ -1371,10 +1404,10 @@
   }
   .shop-reveal.visible {
     opacity: 1;
-    transition: opacity 0.2s ease-out;
+    transition: opacity 0.2s steps(3, end);
   }
   .shop-reveal:not(.visible) {
-    transition: opacity 0.35s ease-in;
+    transition: opacity 0.35s steps(4, end);
   }
   .shop-reveal-card {
     display: flex;
@@ -1383,14 +1416,18 @@
     gap: calc(var(--px) * 0.5);
     padding: calc(var(--px) * 1.3) calc(var(--px) * 1.6);
     background: var(--bg);
+    background-clip: padding-box;
+    box-sizing: border-box;
     border-style: solid;
-    border-width: 3px;
-    border-color: var(--fg);
-    border-radius: 12px;
+    border-width: 10px;
+    border-image-source: url('assets/ui/btn-frame.png');
+    border-image-slice: 16;
+    border-image-repeat: stretch;
+    image-rendering: pixelated;
     transform: scale(0.5) rotate(-6deg);
   }
   .shop-reveal.visible .shop-reveal-card {
-    animation: shop-reveal-pop 0.45s cubic-bezier(0.22, 1.7, 0.4, 1) forwards;
+    animation: shop-reveal-pop 0.45s steps(6, end) forwards;
   }
   @keyframes shop-reveal-pop {
     0% { transform: scale(0.4) rotate(-8deg); }
@@ -1943,14 +1980,23 @@
   // cost paid in the background while the player is still on the title/
   // day-intro screen, well before they can finish typing a word.
   let dictionary = null;
-  const dictionaryReady = fetch('assets/words.txt')
-    .then(res => res.text())
+  fetch('assets/words.txt')
+    .then(res => {
+      // a non-OK response (404, 500, a captive-portal page, ...) still
+      // resolves with a body - usually an HTML error page - and that
+      // text would otherwise get parsed as if it were the word list,
+      // silently rejecting every real word for the rest of the run.
+      // Treat anything but a real 2xx the same as a network failure.
+      if (!res.ok) throw new Error('words.txt: ' + res.status);
+      return res.text();
+    })
     .then(text => {
       dictionary = new Set(text.split('\n'));
     })
     .catch(() => {
-      // offline/blocked fetch: fall back to not checking real-words at
-      // all (dictionary stays null) rather than soft-locking the game
+      // offline/blocked fetch/bad response: fall back to not checking
+      // real-words at all (dictionary stays null) rather than soft-
+      // locking the game
     });
 
   // true/false once the dictionary is ready; while it's still loading we
@@ -2343,6 +2389,7 @@
     shopRevealEl.classList.remove('visible');
     void shopRevealEl.offsetWidth;
     shopRevealEl.classList.add('visible');
+    snapPixelBorders();
     shopRevealTimeout = setTimeout(() => {
       shopRevealEl.classList.remove('visible');
     }, 1100);
@@ -2433,7 +2480,7 @@
   // earlier snap, lets the browser size the element naturally again,
   // then locks it to the nearest whole pixel.
   function snapPixelBorders() {
-    const els = document.querySelectorAll('.scene-go-btn, .scene-secondary-btn, .shop-category-btn, .day-panel');
+    const els = document.querySelectorAll('.scene-go-btn, .scene-secondary-btn, .shop-category-btn, .day-panel, .shop-reveal-card');
     els.forEach(el => { el.style.width = ''; el.style.height = ''; });
     els.forEach(el => {
       const r = el.getBoundingClientRect();
