@@ -2485,6 +2485,10 @@
   let servedWordsThisDay = [];
   let failedOrdersThisDay = 0;
   const COINS_PER_FAIL = 2;
+  // a flat extra reward for a genuinely long word - on top of the
+  // usual length x multiplier coin math, not scaled by it
+  const LONG_WORD_LENGTH = 5;
+  const LONG_WORD_BONUS = 5;
   // how many orders today have already asked for each letter - used to
   // weight that letter down for the rest of the day (see
   // pickRequiredLetters) so the same letter doesn't keep coming back
@@ -2872,13 +2876,24 @@
   // excluded outright - each prior use this day roughly halves its
   // chance again, so a repeat can still happen but gets steadily less
   // likely the more a day has already leaned on that same letter.
-  function pickRequiredLetters(active) {
+  // day 1 keeps every order down to exactly one required letter, so
+  // the very first day never piles multiple letter-asks on the
+  // player at once - day 2 opens up the normal "2 letters" case,
+  // day 3 onward opens up the rare "3 letters" case too, matching
+  // the modifier system's own existing ceiling
+  function maxRequiredLettersForDay(day) {
+    if (day <= 1) return 1;
+    if (day === 2) return 2;
+    return 3;
+  }
+  function pickRequiredLetters(active, day) {
     const common = "aeioustrnlmdcpgbhfy".split("");
     let pool = common.filter(l => !missingLetters.has(l));
     if (pool.length < 3) {
       pool = "abcdefghijklmnopqrstuvwxyz".split("").filter(l => !missingLetters.has(l));
     }
-    const count = !active.has("extraLetters") ? 1 : (Math.random() < 0.7 ? 2 : 3);
+    const cap = maxRequiredLettersForDay(day);
+    const count = !active.has("extraLetters") ? 1 : Math.min(cap, Math.random() < 0.7 ? 2 : 3);
     const weight = l => Math.pow(0.45, letterUsedCountToday[l] || 0);
     return weightedPickWithoutReplacement(pool, weight, Math.min(count, pool.length));
   }
@@ -2892,9 +2907,16 @@
 
   // 1 (mostly) or 2 (rarely) "I'm allergic to" letters, picked clear of
   // the required ones - only when "allergy" was chosen as a modifier
-  function pickForbiddenLetters(active, required) {
+  // day 1 keeps every allergy clause down to a single forbidden
+  // letter too - the rare second allergy letter only starts
+  // appearing from day 2 onward
+  function maxForbiddenLettersForDay(day) {
+    return day <= 1 ? 1 : 2;
+  }
+  function pickForbiddenLetters(active, required, day) {
     if (!active.has("allergy")) return [];
-    const count = Math.random() < 0.8 ? 1 : 2;
+    const cap = maxForbiddenLettersForDay(day);
+    const count = Math.min(cap, Math.random() < 0.8 ? 1 : 2);
     const common = "aeioustrnlmdcpgbhfy".split("");
     const pool = common.filter(l => !required.includes(l));
     const chosen = [];
@@ -2929,12 +2951,12 @@
     orderTicketEl.classList.toggle('rush', isRushOrder);
 
     const activeModifiers = pickActiveModifiers(dayNumber);
-    requiredLetters = pickRequiredLetters(activeModifiers);
+    requiredLetters = pickRequiredLetters(activeModifiers, dayNumber);
     requiredLetters.forEach(l => {
       letterUsedCountToday[l] = (letterUsedCountToday[l] || 0) + 1;
     });
     doubleLetter = pickDoubleLetter(activeModifiers, requiredLetters);
-    forbiddenLetters = pickForbiddenLetters(activeModifiers, requiredLetters);
+    forbiddenLetters = pickForbiddenLetters(activeModifiers, requiredLetters, dayNumber);
     minWordLength = pickMinLength(activeModifiers, requiredLetters, doubleLetter);
 
     // the coin multiplier is tracked but never shown here - it only
@@ -3054,7 +3076,8 @@
     locked = true;
     clearInterval(timerInterval);
     stopTalking(currentCustomer);
-    servedWordsThisDay.push({ word, multiplier: orderMultiplier, rush: isRushOrder });
+    const bonus = word.length > LONG_WORD_LENGTH ? LONG_WORD_BONUS : 0;
+    servedWordsThisDay.push({ word, multiplier: orderMultiplier, rush: isRushOrder, bonus });
     feedback.textContent = successReactionFor(word);
     feedback.className = "feedback success-pop";
     animateSuccessWord(word);
@@ -3338,7 +3361,7 @@
 
   function showSummary() {
     const words = servedWordsThisDay;
-    const earned = words.reduce((sum, o) => sum + o.word.length * o.multiplier, 0);
+    const earned = words.reduce((sum, o) => sum + o.word.length * o.multiplier + (o.bonus || 0), 0);
     const penalty = failedOrdersThisDay * COINS_PER_FAIL;
     const coinTotal = earned - penalty;
 
@@ -3369,7 +3392,8 @@
       let label = o.word.toUpperCase();
       if (o.multiplier > 1) label += " (×" + o.multiplier + ")";
       if (o.rush) label += " RUSH!";
-      summaryListEl.append(coinLine(label, o.word.length * o.multiplier));
+      if (o.bonus) label += " LONG WORD BONUS!";
+      summaryListEl.append(coinLine(label, o.word.length * o.multiplier + (o.bonus || 0)));
     });
     if (failedOrdersThisDay > 0) {
       const label = failedOrdersThisDay + " FAILED ORDER" + (failedOrdersThisDay > 1 ? "S" : "");
