@@ -931,7 +931,7 @@
      way border-image already works elsewhere in this file, never a
      CSS border-radius curve. This is a dedicated button-only asset;
      assets/frame.png stays reserved for the customer's own order
-     ticket/portrait. A separate bit of JS (snapButtonBoxes) rounds
+     ticket/portrait. A separate bit of JS (snapPixelBorders) rounds
      each button's rendered width/height to a whole pixel, because a
      fractional box width is what was splitting the left/right 9-slice
      corners unevenly. */
@@ -1012,16 +1012,19 @@
     max-height: 100%;
     overflow-y: auto;
     padding: calc(var(--px) * 1.6) calc(var(--px) * 1.4);
+    box-sizing: border-box;
     border-style: solid;
-    border-width: 4px;
-    border-color: var(--fg);
-    border-radius: 16px;
+    border-width: 16px;
+    border-image-source: url('assets/ui/btn-frame.png');
+    border-image-slice: 16;
+    border-image-repeat: stretch;
+    image-rendering: pixelated;
   }
   .shop-panel {
     max-width: 560px;
   }
   @media (max-width: 480px) {
-    .day-panel { border-width: 3px; border-radius: 12px; padding: calc(var(--px) * 1.1) calc(var(--px) * 0.9); }
+    .day-panel { border-width: 12px; padding: calc(var(--px) * 1.1) calc(var(--px) * 0.9); }
   }
 
   /* --- day-progression ("week") screen ---
@@ -2417,19 +2420,20 @@
 
       shopGridEl.append(btn);
     });
-    snapButtonBoxes();
+    snapPixelBorders();
   }
 
-  // every GO/SHOP/BACK-style button and the two shop category buttons
-  // carry a 9-slice pixel border (assets/ui/btn-frame.png). If the
-  // button's own rendered width or height isn't a whole number of
+  // every GO/SHOP/BACK-style button, the two shop category buttons,
+  // and every day-panel card (day-intro, recap, shop, pause, restart,
+  // week) carry a 9-slice pixel border (assets/ui/btn-frame.png). If
+  // an element's own rendered width or height isn't a whole number of
   // pixels - which text-driven auto-sizing produces all the time -
   // the browser splits that 9-slice unevenly between the left/right
   // (or top/bottom) corners, breaking the symmetry. This clears any
-  // earlier snap, lets the browser size the button naturally again,
+  // earlier snap, lets the browser size the element naturally again,
   // then locks it to the nearest whole pixel.
-  function snapButtonBoxes() {
-    const els = document.querySelectorAll('.scene-go-btn, .scene-secondary-btn, .shop-category-btn');
+  function snapPixelBorders() {
+    const els = document.querySelectorAll('.scene-go-btn, .scene-secondary-btn, .shop-category-btn, .day-panel');
     els.forEach(el => { el.style.width = ''; el.style.height = ''; });
     els.forEach(el => {
       const r = el.getBoundingClientRect();
@@ -2441,13 +2445,13 @@
   let snapResizeTimeout = null;
   window.addEventListener('resize', () => {
     clearTimeout(snapResizeTimeout);
-    snapResizeTimeout = setTimeout(snapButtonBoxes, 150);
+    snapResizeTimeout = setTimeout(snapPixelBorders, 150);
   });
   // the pixel font loads async - the very first snap can land before
   // it swaps in (still measuring the fallback monospace), so re-snap
   // once it's actually ready, if the browser supports telling us that
   if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(snapButtonBoxes).catch(() => {});
+    document.fonts.ready.then(snapPixelBorders).catch(() => {});
   }
 
   // the background clip can silently pause itself on some mobile browsers
@@ -3245,6 +3249,7 @@
     gamePhase = 'intro';
     sceneDayTextEl.textContent = "DAY " + n;
     sceneOverlayEl.classList.add('visible');
+    snapPixelBorders();
 
     // waits here until the player presses GO (or Enter) - no auto-advance
     let advanced = false;
@@ -3386,6 +3391,7 @@
     saveProgress();
 
     summaryOverlayEl.classList.add('visible');
+    snapPixelBorders();
 
     // waits here until the player presses GO (or Enter) - no auto-advance.
     // SHOP is a detour: it swaps to the shop overlay without ending the
@@ -3475,6 +3481,7 @@
     }
 
     weekOverlayEl.classList.add('visible');
+    snapPixelBorders();
 
     const timeouts = [];
     if (justFinishedIdx) {
@@ -3606,7 +3613,7 @@
   // still gets the one-time welcome scene; a returning player skips
   // straight to their saved day's intro card instead of seeing "welcome"
   // again and being reset back to day 1.
-  snapButtonBoxes();
+  snapPixelBorders();
   const saved = loadProgress();
   if (saved) {
     dayNumber = saved.dayNumber;
