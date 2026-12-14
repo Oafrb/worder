@@ -991,6 +991,82 @@
     opacity: 0.85;
   }
 
+  /* the bordered card the day-end recap and the shop each sit inside -
+     same pixel-art double-line/dotted-corner frame already used for
+     the shop's own category buttons and its purchase-reveal card
+     (assets/frame.png), just scaled up to wrap a whole screen's worth
+     of content instead of one small button */
+  .day-panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 480px;
+    max-height: 100%;
+    overflow-y: auto;
+    padding: calc(var(--px) * 1.6) calc(var(--px) * 1.4);
+    border-style: solid;
+    border-width: 7px;
+    border-image-source: url('assets/frame.png');
+    border-image-slice: 8;
+    border-image-repeat: round;
+    image-rendering: pixelated;
+  }
+  .shop-panel {
+    max-width: 560px;
+  }
+  @media (max-width: 480px) {
+    .day-panel { border-width: 5px; padding: calc(var(--px) * 1.1) calc(var(--px) * 0.9); }
+  }
+
+  /* --- day-progression ("week") screen --- */
+  .week-days {
+    display: flex;
+    gap: 10px;
+    margin: calc(var(--px) * 0.6) 0 calc(var(--px) * 1.1);
+  }
+  .week-day-circle {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 2px solid var(--fg);
+    font-size: 0.6em;
+    letter-spacing: 0;
+  }
+  /* a day already finished this week: filled solid, with a small
+     pixel checkmark instead of its number */
+  .week-day-circle.done {
+    background: var(--fg);
+    color: var(--bg);
+  }
+  .week-day-circle.done .week-day-num { display: none; }
+  .week-day-circle.done::after {
+    content: "";
+    position: absolute;
+    width: 11px;
+    height: 6px;
+    border-left: 2px solid var(--bg);
+    border-bottom: 2px solid var(--bg);
+    transform: rotate(-45deg) translate(1px, -1px);
+  }
+  /* the day about to start: outlined like a future day, but pulses
+     gently so it reads as "next", the same blink used on the very
+     first GO button */
+  .week-day-circle.next {
+    animation: blink-text 1.8s ease-in-out infinite;
+  }
+  .week-sub {
+    font-size: 0.55em;
+    letter-spacing: 2px;
+    opacity: 0.85;
+    margin-bottom: calc(var(--px) * 0.5);
+  }
+
   /* --- in-game top bar: play/pause, mute, restart --- */
   .top-bar {
     position: fixed;
@@ -1776,35 +1852,52 @@
 
 <!-- end-of-day recap: words served, letter counts, coins earned -->
 <div class="scene-overlay summary-overlay" id="summaryOverlay">
-  <div class="scene-day" id="summaryTitle">DAY 1 COMPLETE</div>
-  <div class="summary-count"><span id="summaryWordCount">0</span> ORDERS SERVED</div>
-  <div class="summary-list" id="summaryList"></div>
-  <div class="summary-coins"><span id="summaryCoinsSign">+</span><span id="summaryCoins">0</span><span class="coin-icon"></span></div>
-  <div class="summary-wallet">WALLET: <span id="summaryWallet">0</span><span class="coin-icon"></span></div>
-  <button type="button" class="scene-go-btn" id="summaryGoBtn">GO</button>
-  <button type="button" class="scene-secondary-btn" id="shopBtn">SHOP</button>
+  <div class="day-panel">
+    <div class="scene-day" id="summaryTitle">DAY 1 COMPLETE</div>
+    <div class="summary-count"><span id="summaryWordCount">0</span> ORDERS SERVED</div>
+    <div class="summary-list" id="summaryList"></div>
+    <div class="summary-coins"><span id="summaryCoinsSign">+</span><span id="summaryCoins">0</span><span class="coin-icon"></span></div>
+    <div class="summary-wallet">WALLET: <span id="summaryWallet">0</span><span class="coin-icon"></span></div>
+    <button type="button" class="scene-go-btn" id="summaryGoBtn">GO</button>
+    <button type="button" class="scene-secondary-btn" id="shopBtn">SHOP</button>
+  </div>
 </div>
 
 <!-- shop: spend wallet coins to turn on-screen keyboard letters gold -->
 <div class="scene-overlay shop-overlay" id="shopOverlay">
-  <div class="shop-header">
-    <span class="pixel-icon pixel-icon-key" aria-hidden="true"></span>
-    <div class="scene-day">SHOP</div>
-    <span class="pixel-icon pixel-icon-key" aria-hidden="true" style="transform: scaleX(-1);"></span>
-  </div>
-  <div class="shop-sub">RESTORE A RANDOM BROKEN KEY</div>
-  <div class="summary-wallet"><span id="shopBalance">0</span><span class="coin-icon"></span></div>
-  <div class="shop-grid" id="shopGrid"></div>
-  <button type="button" class="scene-go-btn" id="shopGoBtn">GO</button>
-  <!-- pops up over the shop for a moment right after a purchase, showing
-       the actual restored key's own pixel-art glyph so it's clear what
-       was just bought (see showShopReveal() in the script) -->
-  <div class="shop-reveal" id="shopReveal" aria-hidden="true">
-    <div class="shop-reveal-card">
-      <span class="shop-reveal-label">RESTORED</span>
-      <span class="key-label pixel-glyph shop-reveal-key" id="shopRevealKey"></span>
+  <div class="day-panel shop-panel">
+    <div class="shop-header">
+      <span class="pixel-icon pixel-icon-key" aria-hidden="true"></span>
+      <div class="scene-day">SHOP</div>
+      <span class="pixel-icon pixel-icon-key" aria-hidden="true" style="transform: scaleX(-1);"></span>
+    </div>
+    <div class="shop-sub">RESTORE A RANDOM BROKEN KEY</div>
+    <div class="summary-wallet"><span id="shopBalance">0</span><span class="coin-icon"></span></div>
+    <div class="shop-grid" id="shopGrid"></div>
+    <button type="button" class="scene-go-btn" id="shopGoBtn">GO</button>
+    <button type="button" class="scene-secondary-btn" id="shopBackBtn">BACK</button>
+    <!-- pops up over the shop for a moment right after a purchase, showing
+         the actual restored key's own pixel-art glyph so it's clear what
+         was just bought (see showShopReveal() in the script) -->
+    <div class="shop-reveal" id="shopReveal" aria-hidden="true">
+      <div class="shop-reveal-card">
+        <span class="shop-reveal-label">RESTORED</span>
+        <span class="key-label pixel-glyph shop-reveal-key" id="shopRevealKey"></span>
+      </div>
     </div>
   </div>
+</div>
+
+<!-- day-progression screen: shown between finishing a day (from either
+     the recap or the shop) and the next day's "DAY N" card - a plain
+     black week-at-a-glance of which days are done, which one's next,
+     and how many are left until the week resets. No bordered panel
+     here on purpose, unlike the two screens above. -->
+<div class="scene-overlay week-overlay" id="weekOverlay">
+  <div class="scene-day" id="weekTitle">WEEK 1</div>
+  <div class="week-days" id="weekDays"></div>
+  <div class="week-sub" id="weekSub">4 DAYS LEFT THIS WEEK</div>
+  <button type="button" class="scene-go-btn" id="weekStartBtn">START DAY</button>
 </div>
 
 <!-- pause: a plain full-screen cover, independent of the day/summary/
@@ -2121,8 +2214,15 @@
   const shopBalanceEl = document.getElementById('shopBalance');
   const shopGridEl = document.getElementById('shopGrid');
   const shopGoBtn = document.getElementById('shopGoBtn');
+  const shopBackBtn = document.getElementById('shopBackBtn');
   const shopRevealEl = document.getElementById('shopReveal');
   const shopRevealKeyEl = document.getElementById('shopRevealKey');
+  const weekOverlayEl = document.getElementById('weekOverlay');
+  const weekTitleEl = document.getElementById('weekTitle');
+  const weekDaysEl = document.getElementById('weekDays');
+  const weekSubEl = document.getElementById('weekSub');
+  const weekStartBtn = document.getElementById('weekStartBtn');
+  const WEEK_LENGTH = 5; // days per week, shown on the day-progression screen
 
   // the running coin wallet persists across days (spendable in the
   // shop); letterTier/TIER_ORDER/TIER_PRICE/nextUpgrade are the old
@@ -3251,12 +3351,15 @@
 
     // waits here until the player presses GO (or Enter) - no auto-advance.
     // SHOP is a detour: it swaps to the shop overlay without ending the
-    // day, and GO from either screen finishes the day the same way
+    // day, and BACK there returns to this screen the same way. GO from
+    // either screen finishes the day and moves on to the week-progress
+    // screen the same way.
     let advanced = false;
     function cleanup() {
       summaryGoBtn.removeEventListener('pointerdown', advance);
       shopGoBtn.removeEventListener('pointerdown', advance);
       shopBtn.removeEventListener('pointerdown', openShop);
+      shopBackBtn.removeEventListener('pointerdown', closeShop);
       document.removeEventListener('keydown', onKeyAdvance);
     }
     function advance() {
@@ -3268,13 +3371,18 @@
       shopOverlayEl.classList.remove('visible');
       dayNumber++;
       saveProgress();
-      setTimeout(() => startDayIntro(dayNumber), 700);
+      setTimeout(() => showWeekProgress(dayNumber), 700);
     }
     function openShop() {
       hapticTap();
       summaryOverlayEl.classList.remove('visible');
       renderShop();
       shopOverlayEl.classList.add('visible');
+    }
+    function closeShop() {
+      hapticTap();
+      shopOverlayEl.classList.remove('visible');
+      summaryOverlayEl.classList.add('visible');
     }
     function onKeyAdvance(e) {
       if (e.key === "Enter") advance();
@@ -3283,7 +3391,57 @@
     summaryGoBtn.addEventListener('pointerdown', advance);
     shopGoBtn.addEventListener('pointerdown', advance);
     shopBtn.addEventListener('pointerdown', openShop);
+    shopBackBtn.addEventListener('pointerdown', closeShop);
     document.addEventListener('keydown', onKeyAdvance);
+  }
+
+  // the day-progression screen shown right after finishing a day (from
+  // either the recap or the shop) and before the next day's "DAY N"
+  // card - a plain black week-at-a-glance: which days this week are
+  // already done, which one's next, and how many are left before the
+  // week resets. n is the day about to start (already incremented by
+  // advance() above).
+  function showWeekProgress(n) {
+    const weekNum = Math.floor((n - 1) / WEEK_LENGTH) + 1;
+    const dayInWeek = ((n - 1) % WEEK_LENGTH) + 1; // 1..WEEK_LENGTH
+    weekTitleEl.textContent = "WEEK " + weekNum;
+    const daysLeft = WEEK_LENGTH - dayInWeek;
+    weekSubEl.textContent = daysLeft > 0
+      ? daysLeft + " DAY" + (daysLeft > 1 ? "S" : "") + " LEFT THIS WEEK"
+      : "LAST DAY OF THE WEEK";
+
+    weekDaysEl.textContent = "";
+    for (let i = 1; i <= WEEK_LENGTH; i++) {
+      const circle = document.createElement('div');
+      circle.className = 'week-day-circle';
+      if (i < dayInWeek) circle.classList.add('done');
+      else if (i === dayInWeek) circle.classList.add('next');
+      const num = document.createElement('span');
+      num.className = 'week-day-num';
+      num.textContent = i;
+      circle.append(num);
+      weekDaysEl.append(circle);
+    }
+
+    weekOverlayEl.classList.add('visible');
+    let started = false;
+    function onStart() {
+      if (started) return;
+      started = true;
+      cleanup();
+      hapticTap();
+      weekOverlayEl.classList.remove('visible');
+      setTimeout(() => startDayIntro(n), 500);
+    }
+    function onKeyStart(e) {
+      if (e.key === "Enter") onStart();
+    }
+    function cleanup() {
+      weekStartBtn.removeEventListener('pointerdown', onStart);
+      document.removeEventListener('keydown', onKeyStart);
+    }
+    weekStartBtn.addEventListener('pointerdown', onStart);
+    document.addEventListener('keydown', onKeyStart);
   }
 
   // --- top bar: play/pause, mute, restart ---
