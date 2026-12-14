@@ -740,7 +740,7 @@
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: calc(var(--px) * 2);
+    padding: calc(var(--px) * 1);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.7s steps(6, end);
@@ -866,11 +866,15 @@
     margin-bottom: calc(var(--px) * 1.25);
     opacity: 0.85;
   }
+  /* no max-height/overflow of its own any more - the panel itself is
+     now sized generously enough that this just flows naturally; if
+     an exceptionally long day's list still doesn't fit, the day-panel
+     above scrolls as one whole card (title, list and buttons
+     together) instead of this one inner box scrolling on its own
+     while everything around it stays fixed */
   .summary-list {
     width: 100%;
     max-width: 420px;
-    max-height: 38vh;
-    overflow-y: auto;
     margin-bottom: calc(var(--px) * 1.5);
     border: 2px solid var(--fg);
     padding: calc(var(--px) * 0.75) calc(var(--px) * 1.1);
@@ -953,12 +957,24 @@
   .scene-go-btn,
   .scene-secondary-btn {
     margin-top: calc(var(--px) * 1.1);
-    padding: 12px 34px;
+    /* letter-spacing adds its gap AFTER every character too, including
+       the last one - so a plain centered box ends up with one extra
+       gap's worth of empty space on the right that isn't matched on
+       the left, and the label visibly reads as left-of-center. Shaving
+       that same amount off the right padding pulls the visual center
+       of the actual glyphs back to the middle of the button. */
+    padding: 12px calc(34px - 2.5px) 12px 34px;
     font-family: inherit;
     font-size: 0.6em;
     letter-spacing: 2.5px;
     cursor: pointer;
     box-sizing: border-box;
+    /* flex-centered rather than relying on text-align, so the label
+       stays dead-center even after snapPixelBorders() rounds this
+       button's width up or down by a stray pixel */
+    display: flex;
+    align-items: center;
+    justify-content: center;
     border-style: solid;
     border-width: 16px;
     border-image-source: url('assets/ui/btn-frame.png');
@@ -972,7 +988,7 @@
     background-clip: padding-box;
   }
   @media (max-width: 480px) {
-    .scene-go-btn, .scene-secondary-btn { border-width: 12px; padding: 10px 26px; }
+    .scene-go-btn, .scene-secondary-btn { border-width: 12px; padding: 10px calc(26px - 2.5px) 10px 26px; }
   }
   .scene-go-btn {
     background: var(--fg);
@@ -1036,11 +1052,22 @@
     border-image-repeat: stretch;
     image-rendering: pixelated;
   }
+  /* the shop and the day-end recap both tend to run taller than a
+     plain "DAY 1 / GO" card - giving both the same generous minimum
+     height (not just the same width) means their content has real
+     room to breathe without the panel's own scrollbar ever kicking
+     in for the common case, rather than shrink-wrapping tightly to
+     whatever happened to be in the list that day */
+  .summary-overlay .day-panel,
   .shop-panel {
-    max-width: 560px;
+    min-height: min(640px, 82vh);
   }
   @media (max-width: 480px) {
     .day-panel { border-width: 12px; padding: calc(var(--px) * 1.1) calc(var(--px) * 0.9); }
+    .summary-overlay .day-panel,
+    .shop-panel {
+      min-height: min(640px, 78vh);
+    }
   }
   /* a little extra pop as each card lands - a blocky couple-step
      overshoot rather than a smooth scale-up, so the panel itself
@@ -1264,14 +1291,6 @@
     margin-bottom: calc(var(--px) * 1.1);
     opacity: 1;
   }
-  .shop-sub::after {
-    content: "■ ▪ ■ ▪ ■";
-    display: block;
-    margin-top: 10px;
-    font-size: 0.85em;
-    letter-spacing: 6px;
-    opacity: 0.5;
-  }
   .shop-grid {
     display: grid;
     /* the shop is just two big category buttons (vowel / consonant)
@@ -1282,9 +1301,9 @@
        two big buttons instead gets a sensible capped height of its
        own (see .shop-category-btn) so it doesn't stretch edge to edge */
     grid-template-columns: repeat(2, 1fr);
-    gap: 16px;
+    gap: 14px;
     width: 100%;
-    max-width: 520px;
+    max-width: 300px;
     margin: calc(var(--px) * 0.6) 0 calc(var(--px) * 1);
   }
   .shop-category-btn {
@@ -1293,16 +1312,16 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 10px;
+    gap: 6px;
     aspect-ratio: 1 / 1;
-    padding: calc(var(--px) * 1.2) calc(var(--px) * 0.6);
+    padding: calc(var(--px) * 0.6) calc(var(--px) * 0.4);
     font-family: inherit;
     background: rgba(255, 255, 255, 0.08);
     background-clip: padding-box;
     color: var(--fg);
     box-sizing: border-box;
     border-style: solid;
-    border-width: 16px;
+    border-width: 10px;
     border-image-source: url('assets/ui/btn-frame.png');
     border-image-slice: 16;
     border-image-repeat: stretch;
@@ -1311,17 +1330,17 @@
     min-width: 0;
   }
   .shop-category-label {
-    font-size: 1.15em;
+    font-size: 0.85em;
     letter-spacing: 1px;
   }
   .shop-category-sub {
-    font-size: 0.5em;
+    font-size: 0.4em;
     letter-spacing: 1px;
     opacity: 0.8;
     text-align: center;
   }
   .shop-category-price {
-    font-size: 0.55em;
+    font-size: 0.42em;
     letter-spacing: 1px;
   }
   .shop-category-btn:active:not(:disabled) {
@@ -1336,8 +1355,8 @@
     opacity: 0.55;
   }
   @media (max-width: 480px) {
-    .shop-category-label { font-size: 0.95em; }
-    .shop-category-sub, .shop-category-price { font-size: 0.46em; }
+    .shop-category-label { font-size: 0.78em; }
+    .shop-category-sub, .shop-category-price { font-size: 0.38em; }
   }
 
   /* the little pixel-art icon above each category's label (an open
@@ -1352,8 +1371,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
+    width: 30px;
+    height: 30px;
   }
   .pixel-icon-svg {
     width: 100%;
@@ -1799,7 +1818,6 @@
     .shop-overlay { padding-top: calc(var(--px) * 1.25); }
     .shop-header .pixel-icon { transform: scale(0.85); }
     .shop-sub { font-size: 0.46em; margin-bottom: calc(var(--px) * 0.75); }
-    .shop-sub::after { margin-top: 6px; letter-spacing: 4px; }
     .shop-grid {
       gap: 10px;
       margin: calc(var(--px) * 0.4) 0 calc(var(--px) * 0.75);
@@ -2165,6 +2183,24 @@
     const now = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
+    // a key that isn't unlocked yet gets its own distinct "dull thud" -
+    // a low triangle tone with a soft attack and a slightly longer
+    // decay, reading as a dead/muffled knock rather than a bright
+    // click, so pressing a broken key is obviously different by ear
+    // even before you notice nothing was typed
+    if (kind === 'locked') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.exponentialRampToValueAtTime(55, now + 0.09);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.16, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
+      return;
+    }
     osc.type = 'square';
     // backspace and enter/GO each get their own pitch so every key
     // reads as a slightly different action by ear, not just by look -
@@ -2184,6 +2220,7 @@
   function keySoundKind(target) {
     if (target.dataset.action === 'enter') return 'enter';
     if (target.dataset.action === 'backspace') return 'backspace';
+    if (target.dataset.key && missingLetters.has(target.dataset.key)) return 'locked';
     return 'letter';
   }
 
@@ -2419,7 +2456,7 @@
       // a few twinkling pixel "sparkles" scattered around the icon -
       // purely decorative, opacity-only (still 1-bit), each on its own
       // delay so they don't all blink in lockstep
-      [[-6, -6], [34, -4], [-4, 34]].forEach(([left, top], i) => {
+      [[-4, -4], [23, -3], [-3, 23]].forEach(([left, top], i) => {
         const sparkle = document.createElement('span');
         sparkle.className = 'shop-sparkle';
         sparkle.style.left = left + 'px';
@@ -2441,10 +2478,7 @@
       if (!maxed) {
         const price = document.createElement('span');
         price.className = 'shop-category-price';
-        price.append(cat.price + " ×");
-        const coinIcon = document.createElement('span');
-        coinIcon.className = 'coin-icon';
-        price.append(coinIcon);
+        price.textContent = cat.price + " COINS";
         btn.append(price);
       }
 
@@ -3192,7 +3226,7 @@
     else if (/^[a-zA-Z]$/.test(key)) {
       const lower = key.toLowerCase();
       flashKey(keyElsByLetter[lower]);
-      playClickSound('letter');
+      playClickSound(missingLetters.has(lower) ? 'locked' : 'letter');
       addLetter(lower);
     }
   });
