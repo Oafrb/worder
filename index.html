@@ -861,11 +861,6 @@
   .intro-overlay.ending {
     transition: opacity 2.6s ease-in-out;
   }
-  .summary-count {
-    font-size: 0.6em;
-    margin-bottom: calc(var(--px) * 1.25);
-    opacity: 0.85;
-  }
   /* no max-height/overflow of its own any more - the panel itself is
      now sized generously enough that this just flows naturally; if
      an exceptionally long day's list still doesn't fit, the day-panel
@@ -964,6 +959,12 @@
        that same amount off the right padding pulls the visual center
        of the actual glyphs back to the middle of the button. */
     padding: 12px calc(34px - 2.5px) 12px 34px;
+    /* a fixed width rather than one driven by each label's own length -
+       GO is two characters and SHOP/BACK/CANCEL are longer, so without
+       this they'd render as visibly different-sized buttons stacked
+       right on top of each other */
+    width: 230px;
+    max-width: 100%;
     font-family: inherit;
     font-size: 0.6em;
     letter-spacing: 2.5px;
@@ -988,7 +989,7 @@
     background-clip: padding-box;
   }
   @media (max-width: 480px) {
-    .scene-go-btn, .scene-secondary-btn { border-width: 12px; padding: 10px calc(26px - 2.5px) 10px 26px; }
+    .scene-go-btn, .scene-secondary-btn { border-width: 12px; padding: 10px calc(26px - 2.5px) 10px 26px; width: 190px; }
   }
   .scene-go-btn {
     background: var(--fg);
@@ -1042,6 +1043,16 @@
     width: 100%;
     max-width: 480px;
     max-height: 100%;
+    /* this panel is a flex child of .scene-overlay, and because it also
+       has overflow-y: auto, the flexbox spec gives it an automatic
+       minimum size of 0 instead of its content's size - meaning the
+       flex algorithm was free to squash it down well under the content
+       it actually needed (even with acres of empty viewport to spare),
+       which is exactly what was showing a scrollbar on the plain day-
+       intro card and the week tracker. Restoring a real minimum (its
+       own content's natural size) fixes that; the taller shop/summary
+       override below still wins for those two panels specifically. */
+    min-height: min-content;
     overflow-y: auto;
     padding: calc(var(--px) * 1.6) calc(var(--px) * 1.4);
     box-sizing: border-box;
@@ -1916,7 +1927,6 @@
 <div class="scene-overlay summary-overlay" id="summaryOverlay">
   <div class="day-panel">
     <div class="scene-day" id="summaryTitle">DAY 1 COMPLETE</div>
-    <div class="summary-count"><span id="summaryWordCount">0</span> ORDERS SERVED</div>
     <div class="summary-list" id="summaryList"></div>
     <div class="summary-coins"><span id="summaryCoinsSign">+</span><span id="summaryCoins">0</span><span class="coin-icon"></span></div>
     <div class="summary-wallet">WALLET: <span id="summaryWallet">0</span><span class="coin-icon"></span></div>
@@ -2296,7 +2306,6 @@
   const sceneDayTextEl = document.getElementById('sceneDayText');
   const summaryOverlayEl = document.getElementById('summaryOverlay');
   const summaryTitleEl = document.getElementById('summaryTitle');
-  const summaryWordCountEl = document.getElementById('summaryWordCount');
   const summaryListEl = document.getElementById('summaryList');
   const summaryCoinsEl = document.getElementById('summaryCoins');
   const summaryCoinsSignEl = document.getElementById('summaryCoinsSign');
@@ -3447,7 +3456,6 @@
     const coinTotal = earned - penalty;
 
     summaryTitleEl.textContent = "DAY " + dayNumber + " COMPLETE";
-    summaryWordCountEl.textContent = words.length;
     summaryCoinsSignEl.textContent = coinTotal < 0 ? "-" : "+";
     summaryCoinsEl.textContent = Math.abs(coinTotal);
 
