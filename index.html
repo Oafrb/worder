@@ -885,7 +885,11 @@
      above scrolls as one whole card (title, list and buttons
      together) instead of this one inner box scrolling on its own
      while everything around it stays fixed */
-  .summary-list {
+  /* the single outer box for the whole recap "table" - order rows and
+     the two running totals both live inside this one border, so the
+     screen reads as one consistent card rather than a list plus a
+     couple of loose lines underneath it */
+  .summary-box {
     width: 100%;
     max-width: 420px;
     margin-bottom: calc(var(--px) * 1.5);
@@ -894,33 +898,73 @@
   }
   .summary-row {
     display: flex;
-    justify-content: space-between;
     align-items: center;
     gap: var(--px);
     font-size: 0.55em;
     padding: 6px 0;
     border-bottom: 1px dashed rgba(255, 255, 255, 0.3);
   }
+  /* the label takes whatever space is left and clips to one line -
+     never wraps to a second line, which would make that one row
+     taller than every other and break the table's even rhythm */
+  .summary-row .row-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+  }
+  /* the badges (x2, RUSH, BONUS) read as secondary metadata, not a
+     continuation of the word itself - smaller and dimmer, and always
+     in the same order, so a row with every badge going and a row with
+     none of them still look like the same kind of row at a glance */
+  .row-tags {
+    margin-left: 7px;
+    font-size: 0.82em;
+    opacity: 0.62;
+    letter-spacing: 0;
+  }
   .summary-row .coin-line {
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    flex: none;
+  }
+  /* the number itself gets a fixed-width, right-aligned slot - without
+     this, "3", "14" and "-4" each land a different number of
+     characters before their "x" and coin icon, so the icons bounce
+     left and right down the column instead of lining up in a neat
+     row. Monospace pixel glyphs make a fixed ch-width line up exactly. */
+  .row-amount {
+    display: inline-block;
+    min-width: 2.4ch;
+    text-align: right;
   }
   .summary-row:last-child {
     border-bottom: none;
   }
-  .summary-coins {
-    font-size: 0.85em;
-    margin-bottom: calc(var(--px) * 2);
+  /* the two running totals sit directly under the order rows, inside
+     the same box, split off by one solid rule instead of the dashed
+     ones above - a clear "this is the summary line" break without
+     starting a whole new floating block */
+  .summary-totals {
+    border-top: 2px solid var(--fg);
+    margin-top: calc(var(--px) * 0.3);
+    padding-top: calc(var(--px) * 0.2);
+  }
+  .summary-row-total {
+    font-size: 0.75em;
     letter-spacing: 1px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    border-bottom: none;
+  }
+  .summary-row-total .row-amount {
+    min-width: 2.8ch;
   }
   /* the day's coin total gets its own little delayed pop, landing a
      beat after the panel itself - the one number on this screen worth
      making an entrance */
-  .scene-overlay.visible .summary-coins {
+  .scene-overlay.visible .summary-row-total:first-child {
     animation: panel-pop-in 0.3s steps(5, end) 0.25s both;
   }
   /* opacity-only, never scale - a scale here would momentarily land
@@ -1012,32 +1056,6 @@
     67%  { color: #000; }
     100% { color: #fff; }
   }
-  .fx-coin {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 1.3em;
-    height: 1.3em;
-    transform: translate(-50%, -50%);
-    will-change: transform, opacity;
-    animation: fx-coin-fly var(--fx-dur, 1.2s) steps(12, end) var(--fx-delay, 0s) both;
-  }
-  @keyframes fx-coin-fly {
-    0%   { transform: translate(-50%, -50%) rotate(0deg) scale(1); opacity: 1; }
-    55%  {
-      transform: translate(calc(-50% + var(--dx) * 0.75), calc(-50% + var(--dy) * 0.75)) rotate(calc(var(--rot) * 0.75)) scale(1);
-      opacity: 1;
-    }
-    75% {
-      transform: translate(calc(-50% + var(--dx) * 1.15), calc(-50% + var(--dy) * 1.15)) rotate(calc(var(--rot) * 1.1)) scale(0.9);
-      opacity: 1;
-    }
-    100% {
-      transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)) scale(0.8);
-      opacity: 0;
-    }
-  }
-
   /* shared GO button for the day-intro, shop and day-end scenes: the
      player must press it (or Enter) to move on, nothing advances on
      its own */
@@ -2050,9 +2068,9 @@
 
   <div class="keyboard" id="keyboard"></div>
 
-  <!-- celebration particles (RUSH!/COMBO! text bursts, coin bursts) -
-       a fixed full-screen layer so a burst can fly past the edges of
-       whatever spawned it; see spawnTextBurst()/spawnCoinBurst() -->
+  <!-- celebration particles (RUSH!/COMBO!/BONUS text bursts) - a fixed
+       full-screen layer so a burst can fly past the edges of whatever
+       spawned it; see spawnTextBurst() -->
   <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
 
 </div>
@@ -2079,9 +2097,25 @@
   <div class="day-panel">
     <div class="week-label" id="summaryWeekLabel">WEEK 1</div>
     <div class="scene-day" id="summaryTitle">DAY 1 COMPLETE</div>
-    <div class="summary-list" id="summaryList"></div>
-    <div class="summary-coins"><span id="summaryCoinsSign">+</span><span id="summaryCoins">0</span><span class="coin-icon"></span></div>
-    <div class="summary-wallet">WALLET: <span id="summaryWallet">0</span><span class="coin-icon"></span></div>
+    <!-- one continuous bordered table: the order-by-order breakdown
+         (dashed row dividers, built fresh in JS each day) and the two
+         running totals (solid divider above them) share the same
+         single outer box and the same row/column layout, so the whole
+         recap reads as one consistent table instead of a list plus
+         two separately-styled lines floating under it -->
+    <div class="summary-box">
+      <div class="summary-list" id="summaryList"></div>
+      <div class="summary-totals">
+        <div class="summary-row summary-row-total">
+          <span class="row-label">TODAY</span>
+          <span class="coin-line"><span id="summaryCoinsSign">+</span><span class="row-amount" id="summaryCoins">0</span><span class="coin-icon"></span></span>
+        </div>
+        <div class="summary-row summary-row-total">
+          <span class="row-label">WALLET</span>
+          <span class="coin-line"><span class="row-amount" id="summaryWallet">0</span><span class="coin-icon"></span></span>
+        </div>
+      </div>
+    </div>
     <button type="button" class="scene-go-btn" id="summaryGoBtn">GO</button>
     <button type="button" class="scene-secondary-btn" id="shopBtn">SHOP</button>
   </div>
@@ -3418,32 +3452,6 @@
     }
   }
 
-  // same idea, but little coin sprites instead of text - used for the
-  // long-word bonus, bursting out from the order ticket itself rather
-  // than the word the player typed
-  function spawnCoinBurst(count, anchorEl, { minDist = 65, maxDist = 140, duration = 1.2 } = {}) {
-    if (!anchorEl) return;
-    const rect = anchorEl.getBoundingClientRect();
-    const originX = rect.left + rect.width / 2;
-    const originY = rect.top + rect.height / 2;
-    for (let i = 0; i < count; i++) {
-      const el = document.createElement('div');
-      el.className = 'fx-coin coin-icon';
-      const angle = (Math.PI * 2 * i) / count + (Math.random() * 0.9 - 0.45);
-      const dist = minDist + Math.random() * (maxDist - minDist);
-      const particleDur = duration * (0.8 + Math.random() * 0.4);
-      el.style.left = originX + 'px';
-      el.style.top = originY + 'px';
-      el.style.setProperty('--dx', (Math.cos(angle) * dist).toFixed(1) + 'px');
-      el.style.setProperty('--dy', (Math.sin(angle) * dist).toFixed(1) + 'px');
-      el.style.setProperty('--rot', ((Math.random() * 240 - 120)).toFixed(0) + 'deg');
-      el.style.setProperty('--fx-dur', particleDur.toFixed(2) + 's');
-      el.style.setProperty('--fx-delay', (Math.random() * 0.15).toFixed(2) + 's');
-      fxLayerEl.appendChild(el);
-      setTimeout(() => el.remove(), (particleDur + 0.3) * 1000);
-    }
-  }
-
   function successOrder(word) {
     locked = true;
     clearInterval(timerInterval);
@@ -3467,12 +3475,9 @@
       spawnTextBurst('COMBO', 3, inputDisplay, { minDist: 50, maxDist: 100, duration: 1.1 });
     }
     // a long served word gets a "BONUS" for every letter in it (5
-    // letters -> 5 "BONUS"es, 6 -> 6, and so on) plus a little handful
-    // of coins bursting out of the order ticket, on top of the usual
-    // coin tally
+    // letters -> 5 "BONUS"es, 6 -> 6, and so on)
     if (bonus) {
       spawnTextBurst('BONUS', word.length, inputDisplay, { minDist: 60, maxDist: 160, duration: 1.3 });
-      spawnCoinBurst(6, orderTicketEl);
     }
     // this was the last order of the day (the day's clock ran out while
     // it was still up) - end the day instead of handing out another one.
@@ -3770,16 +3775,31 @@
 
     // built from DOM nodes, not an HTML string - the recap's text
     // always comes from words typed on the on-screen a-z keyboard or
-    // numbers we compute ourselves, never raw/untrusted markup
+    // numbers we compute ourselves, never raw/untrusted markup. The
+    // word and any badges (x2/RUSH/BONUS) are separate spans - not one
+    // run-on string - so the badges can be styled as smaller, dimmer
+    // metadata and the amount can get its own fixed-width numeric slot;
+    // without that split every row's "x [coin]" lands at a different
+    // x-position depending on how many digits the amount has.
     summaryListEl.textContent = "";
-    function coinLine(label, amount) {
+    function coinLine(label, amount, tags) {
       const row = document.createElement('div');
       row.className = 'summary-row';
       const labelEl = document.createElement('span');
-      labelEl.textContent = label;
+      labelEl.className = 'row-label';
+      labelEl.append(label);
+      if (tags) {
+        const tagsEl = document.createElement('span');
+        tagsEl.className = 'row-tags';
+        tagsEl.textContent = tags;
+        labelEl.append(tagsEl);
+      }
       const lineEl = document.createElement('span');
       lineEl.className = 'coin-line';
-      lineEl.append(amount + " ×");
+      const amountEl = document.createElement('span');
+      amountEl.className = 'row-amount';
+      amountEl.textContent = amount;
+      lineEl.append(amountEl, " ×");
       const icon = document.createElement('span');
       icon.className = 'coin-icon';
       lineEl.append(icon);
@@ -3787,11 +3807,17 @@
       return row;
     }
     words.forEach(o => {
-      let label = o.word.toUpperCase();
-      if (o.multiplier > 1) label += " (×" + o.multiplier + ")";
-      if (o.rush) label += " RUSH!";
-      if (o.bonus) label += " LONG WORD BONUS!";
-      summaryListEl.append(coinLine(label, o.word.length * o.multiplier + (o.bonus || 0)));
+      // always the same order (multiplier, then RUSH, then BONUS) so
+      // two rows with the same combo of badges always read identically
+      const tagParts = [];
+      if (o.multiplier > 1) tagParts.push("×" + o.multiplier);
+      if (o.rush) tagParts.push("RUSH");
+      if (o.bonus) tagParts.push("BONUS");
+      summaryListEl.append(coinLine(
+        o.word.toUpperCase(),
+        o.word.length * o.multiplier + (o.bonus || 0),
+        tagParts.join(" ")
+      ));
     });
     if (failedOrdersThisDay > 0) {
       const label = failedOrdersThisDay + " FAILED ORDER" + (failedOrdersThisDay > 1 ? "S" : "");
@@ -3801,6 +3827,7 @@
       const row = document.createElement('div');
       row.className = 'summary-row';
       const labelEl = document.createElement('span');
+      labelEl.className = 'row-label';
       labelEl.textContent = "NO ORDERS SERVED";
       row.append(labelEl);
       summaryListEl.append(row);
