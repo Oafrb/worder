@@ -3686,8 +3686,16 @@
     const { weekNum, dayInWeek } = weekInfo(n);
     sceneWeekLabelEl.textContent = "WEEK " + weekNum;
     sceneDayTextEl.textContent = "DAY " + dayInWeek;
-    sceneOverlayEl.classList.add('visible');
+    // snap BEFORE adding .visible, not after: adding it immediately
+    // starts the panel's scale(0.85) pop-in animation, and snapping a
+    // moment too late measures the panel mid-animation (already
+    // shrunk) and freezes THAT undersized height as its permanent
+    // inline height - which is what was letting the GO button sit
+    // slightly too low, right up against (or just under) the panel's
+    // own bottom border. Snapping here measures it at its true,
+    // un-animated size first.
     snapPixelBorders();
+    sceneOverlayEl.classList.add('visible');
 
     // waits here until the player presses GO (or Enter) - no auto-advance
     let advanced = false;
@@ -3852,8 +3860,10 @@
     summaryWalletEl.textContent = walletCoins;
     saveProgress();
 
-    summaryOverlayEl.classList.add('visible');
+    // snap before showing (see startDayIntro for why): otherwise this
+    // measures the panel mid pop-in-animation and freezes it too short
     snapPixelBorders();
+    summaryOverlayEl.classList.add('visible');
 
     // waits here until the player presses GO (or Enter) - no auto-advance.
     // SHOP is a detour: it swaps to the shop overlay without ending the
@@ -3942,8 +3952,10 @@
       weekDaysEl.append(icon);
     }
 
-    weekOverlayEl.classList.add('visible');
+    // snap before showing (see startDayIntro for why): otherwise this
+    // measures the panel mid pop-in-animation and freezes it too short
     snapPixelBorders();
+    weekOverlayEl.classList.add('visible');
 
     const timeouts = [];
     if (justFinishedIdx) {
