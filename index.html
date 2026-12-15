@@ -531,7 +531,15 @@
   .feedback.fail-pop {
     animation: feedback-pop-in 0.3s steps(4, end) both;
   }
-  .feedback.success-pop { color: var(--fg); }
+  /* a hit gets a green box, same shape/treatment as the red one below -
+     a mirror pair, not just a color swap: same padding, same
+     inline-block, same white text */
+  .feedback.success-pop {
+    display: inline-block;
+    background: #006b1a;
+    color: #fff;
+    padding: 2px 12px;
+  }
   /* a miss gets the same red box as an allergic letter - the game's
      one shared "danger" cue */
   .feedback.fail-pop {
@@ -1930,11 +1938,22 @@
        row) holds at any size. rows sit close together now that each
        key is just its own glyph rather than a bordered box */
     .keyboard {
-      /* only the floor and growth rate matter in practice here - the
-         54px ceiling is above what any phone-width viewport under the
-         480px breakpoint actually reaches via the vw term, so it never
-         kicks in and can't introduce new overflow risk */
-      --key-size: clamp(34px, 9.6vw, 54px);
+      /* the old 9.6vw approximation looked safe by eyeballing its
+         ceiling, but was never actually checked against the real
+         constraint: the top row is 10 keys + 9x2px gaps, and that row
+         has to fit inside the viewport MINUS the page's own left/right
+         padding (16px total at this breakpoint's --px). At 9.6vw that
+         row came out wider than the screen on every ordinary phone
+         width (375px: 10 x 36px + 18px = 378px, 3px past a 375px
+         screen), producing a permanent 2-3px horizontal scrollbar
+         sliver - exactly what "doesn't quite fit" on a phone looked
+         like. Deriving the key size directly from that same equation,
+         instead of a separate vw guess, makes the row's own width
+         equal to the available width by construction - it can't
+         overflow it regardless of screen width. The 30px floor only
+         still matters below ~340px wide screens, essentially none in
+         practice, and 54px keeps the same ceiling as before. */
+      --key-size: clamp(30px, calc((100vw - 16px - 18px) / 10), 54px);
       margin-top: auto;
       gap: 6px;
       max-width: 100%;
@@ -2593,8 +2612,15 @@
     // (a quick double-buy shouldn't freeze on the first letter's pose)
     shopRevealEl.classList.remove('visible');
     void shopRevealEl.offsetWidth;
-    shopRevealEl.classList.add('visible');
+    // snap BEFORE adding .visible, not after: adding it immediately
+    // starts the card's scale(0.4) pop-in animation, and snapping a
+    // moment too late was measuring the card mid-animation (already
+    // scaled down) and freezing THAT shrunken box as its permanent
+    // inline width/height - which then stayed too small forever after,
+    // clipping/overflowing the glyph inside it on every reveal since.
+    // Snapping here measures the card at its true, un-animated size.
     snapPixelBorders();
+    shopRevealEl.classList.add('visible');
     shopRevealTimeout = setTimeout(() => {
       shopRevealEl.classList.remove('visible');
     }, 1100);
