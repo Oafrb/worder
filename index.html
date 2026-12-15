@@ -1124,11 +1124,24 @@
     background-clip: padding-box;
     color: var(--bg);
   }
-  /* only the very first "start the day" GO button gently blinks to
+  /* only the "start the day" GO button gently blinks and pulses to
      draw the eye - the shop's and the day-end recap's GO buttons stay
-     solid, since dimming them read as if they'd gone disabled/greyed */
+     solid/still, since dimming or resizing them would read as if
+     they'd gone disabled/greyed rather than "press me" */
   #sceneGoBtn {
-    animation: blink-text 1.8s steps(1, end) infinite;
+    animation:
+      blink-text 1.8s steps(1, end) infinite,
+      go-btn-scale-pulse 1s steps(1, end) infinite;
+  }
+  /* a hard, jumpy big/small/big/small pulse - not an eased breathing
+     scale. steps(1, end) means the button only ever renders at
+     exactly 1x or 1.05x, snapping straight from one to the other with
+     nothing smoothed in between, same hold-hop-hold square-wave idea
+     as shop-icon-bob elsewhere in this file */
+  @keyframes go-btn-scale-pulse {
+    0%, 45%  { transform: scale(1); }
+    50%, 95% { transform: scale(1.05); }
+    100%     { transform: scale(1); }
   }
   .scene-go-btn:active {
     background: var(--bg);
@@ -1493,6 +1506,17 @@
   .shop-category-btn.unaffordable {
     opacity: 0.55;
   }
+  /* a deliberate one-off break from the game's strict 1-bit palette -
+     a quick solid green flash on the button itself the instant a
+     purchase lands, same spirit as the green/red success/fail feedback
+     boxes elsewhere. Held as a flat colour (no fade) since this button
+     gets replaced outright a moment later when the shop grid redraws -
+     a stepped cut away from green reads fine, doesn't need its own
+     transition back out. */
+  .shop-category-btn.just-bought {
+    background: #0a8a2e;
+    color: #fff;
+  }
   @media (max-width: 480px) {
     .shop-category-label { font-size: 0.78em; }
     .shop-category-sub, .shop-category-price { font-size: 0.38em; }
@@ -1584,7 +1608,7 @@
     image-rendering: pixelated;
   }
   .shop-reveal.visible .shop-reveal-card {
-    animation: shop-reveal-pop 0.45s steps(6, end) forwards;
+    animation: shop-reveal-pop 0.65s steps(9, end) forwards;
   }
   /* the animation above only applies while .shop-reveal has .visible -
      once the reveal starts fading back out, that class (and the
@@ -1598,15 +1622,17 @@
   .shop-reveal-card {
     transform: scale(1) rotate(0deg);
   }
+  /* pop up to full size first (0-40%), then a quick little jiggle
+     (40-100%) - a few hard rocks back and forth, settling down to
+     dead still - instead of landing flat the instant it's full size */
   @keyframes shop-reveal-pop {
-    0% { transform: scale(0.4) rotate(-8deg); }
-    60% { transform: scale(1.18) rotate(4deg); }
+    0%   { transform: scale(0.4) rotate(-8deg); }
+    40%  { transform: scale(1.18) rotate(4deg); }
+    55%  { transform: scale(1) rotate(-7deg); }
+    70%  { transform: scale(1) rotate(6deg); }
+    82%  { transform: scale(1) rotate(-4deg); }
+    92%  { transform: scale(1) rotate(2deg); }
     100% { transform: scale(1) rotate(0deg); }
-  }
-  .shop-reveal-label {
-    font-size: 0.6em;
-    letter-spacing: 3px;
-    opacity: 0.85;
   }
   /* two classes to match (and, being later in the stylesheet, win
      over) .key-label.pixel-glyph's own 88%-of-parent width rule -
@@ -2139,7 +2165,6 @@
          was just bought (see showShopReveal() in the script) -->
     <div class="shop-reveal" id="shopReveal" aria-hidden="true">
       <div class="shop-reveal-card">
-        <span class="shop-reveal-label">RESTORED</span>
         <span class="key-label pixel-glyph shop-reveal-key" id="shopRevealKey"></span>
       </div>
     </div>
@@ -2735,8 +2760,18 @@
           }
           saveProgress();
           hapticTap();
-          showShopReveal(letter);
-          renderShop(); // refresh prices/affordability/counts
+          // a quick green flash on the button itself confirms the
+          // purchase landed, held just long enough to register before
+          // the bigger reveal (the restored key popping up centre-
+          // screen) takes over. Disabled meanwhile so a fast
+          // double-tap can't double-buy during that gap - renderShop()
+          // below replaces this button outright once the flash ends.
+          btn.disabled = true;
+          btn.classList.add('just-bought');
+          setTimeout(() => {
+            showShopReveal(letter);
+            renderShop(); // refresh prices/affordability/counts
+          }, 260);
         });
       }
 
@@ -2756,8 +2791,19 @@
   // then locks it to the nearest whole pixel.
   function snapPixelBorders() {
     const els = document.querySelectorAll('.scene-go-btn, .scene-secondary-btn, .shop-category-btn, .day-panel, .shop-reveal-card');
-    els.forEach(el => { el.style.width = ''; el.style.height = ''; });
-    els.forEach(el => {
+    // an element with a running pop-in/reveal animation (day-panel,
+    // shop-reveal-card - anything that scales up from a smaller size
+    // on its way in) would get measured at whatever scaled-down size
+    // it's mid-flight through right now, not its resting one - skip
+    // those entirely and leave their last-known (correct) frozen size
+    // alone, rather than re-freezing a wrong, too-small one over it.
+    // This is what let a second, unrelated snapPixelBorders() call
+    // (e.g. renderShop()'s own, firing right after a purchase reveal
+    // starts) clobber a reveal card that had *just* been measured
+    // correctly a moment earlier.
+    const stable = [...els].filter(el => !el.getAnimations().some(a => a.playState === 'running'));
+    stable.forEach(el => { el.style.width = ''; el.style.height = ''; });
+    stable.forEach(el => {
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height) return; // not visible right now - nothing to snap yet
       el.style.width = Math.round(r.width) + 'px';
