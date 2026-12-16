@@ -2950,8 +2950,15 @@
   let servedWordsThisDay = [];
   let failedOrdersThisDay = 0;
   const COINS_PER_FAIL = 2;
+  // flat +2 coins for every constraint TYPE an order has active
+  // (extraLetters/allergy/doubleLetter/minLength/startLetter) - added,
+  // not multiplied, straight on top of the word's base 1-coin-per-letter
+  const CONSTRAINT_COIN_BONUS = 2;
+  // a word that stacks 3+ different constraint types also earns its own
+  // "GENIUS" call-out, on top of the coins above
+  const GENIUS_MODIFIER_COUNT = 3;
   // a flat extra reward for a genuinely long word - on top of the
-  // usual length x multiplier coin math, not scaled by it
+  // usual length + constraint-bonus coin math, not scaled by it
   const LONG_WORD_LENGTH = 5;
   const LONG_WORD_BONUS = 5;
   // a word this long or longer is rare enough to get its own, bigger
@@ -3001,7 +3008,11 @@
   let forbiddenLetters = [];
   let minWordLength = null; // null, or a minimum word length the typed word must meet
   let startLetter = null; // null, or a letter the typed word must open with
-  let orderMultiplier = 1;
+  // how many distinct constraint TYPES (extraLetters/allergy/doubleLetter/
+  // minLength/startLetter) this order has active - drives both the coin
+  // bonus (+2 coins per constraint, see successOrder) and the GENIUS
+  // burst (3+ different types stacked on one order)
+  let activeModifierTypeCount = 0;
   let isRushOrder = false;
   // decided fresh each day in beginDay(): which order number (if any is
   // reached before the day ends) becomes that day's one rush order
@@ -3505,11 +3516,10 @@
     minWordLength = pickMinLength(activeModifiers, requiredLetters, doubleLetter);
     startLetter = pickStartLetter(activeModifiers, forbiddenLetters);
 
-    // the coin multiplier is tracked but never shown here - it only
-    // appears added up in the end-of-day recap
-    const baseMultiplier = requiredLetters.length + forbiddenLetters.length
-      + (doubleLetter ? 1 : 0) + (minWordLength ? 1 : 0) + (startLetter ? 1 : 0);
-    orderMultiplier = baseMultiplier * (isRushOrder ? 3 : 1);
+    // how many different constraint TYPES this order stacked - the coin
+    // bonus and GENIUS burst both key off this count, worked out properly
+    // once the word is actually served (see successOrder)
+    activeModifierTypeCount = activeModifiers.size;
 
     currentCustomer = pickCustomer();
     startTalking(currentCustomer);
@@ -3599,22 +3609,23 @@
     }
   }
 
-  // reaction word gets stronger the longer the word served was
+  // one picked at random every time a word is served - no longer tied
+  // to word length
   const SUCCESS_REACTIONS = [
     "NICE", "TASTY", "MMM!", "YUMMY", "WOW!", "AMAZING", "DELICIOUS",
     "5 STARS", "ANOTHER ONE!", "#WORLDSBESTCOFFEE",
     "OMG THIS COFFEE IS WORDELICIOUS", "I'M POSTING THIS ON TIKKYTOKKY"
   ];
   function successReactionFor(word) {
-    const idx = Math.min(word.length, SUCCESS_REACTIONS.length) - 1;
-    return SUCCESS_REACTIONS[Math.max(idx, 0)];
+    return SUCCESS_REACTIONS[Math.floor(Math.random() * SUCCESS_REACTIONS.length)];
   }
 
   const FAIL_REACTIONS = [
     "YUCK", "EWW", "DISGUSTING", "I'M ALLERGIC AND GOING TO DIE", "YOU POISONED MY NAN!",
     "MY DOG WOULDN'T DRINK THIS", "RANCID!!!", "VILE!", "ATROCIOUS!",
     "CURSE YOU AND YOUR BEANS", "IT BURNS!!!", "BAD BAD BAD",
-    "YUCCCKKKKKK!!!!!", "#EPICFAIL"
+    "YUCCCKKKKKK!!!!!", "#EPICFAIL", "THIS TASTES LIKE FRESH ASSHOLE",
+    "BLEEEUUUGHHHH", "*projectile vomits in your face*"
   ];
   function failReactionRandom() {
     return FAIL_REACTIONS[Math.floor(Math.random() * FAIL_REACTIONS.length)];
@@ -3693,6 +3704,15 @@
     locked = true;
     clearInterval(timerInterval);
     stopTalking(currentCustomer);
+    // coins: a flat 1 per letter, plus a flat +2 for every constraint
+    // TYPE this order stacked (extraLetters/allergy/doubleLetter/
+    // minLength/startLetter all count the same - e.g. 2 required
+    // letters + 1 allergy letter = 3 constraints = +6), with rush
+    // tripling that whole total rather than multiplying it in some
+    // less obvious way
+    const constraintBonus = activeModifierTypeCount * CONSTRAINT_COIN_BONUS;
+    let coins = word.length + constraintBonus;
+    if (isRushOrder) coins *= 3;
     // a 5-letter word now counts as "long" too (was 6+) - this is the
     // same threshold the BONUS text burst below keys off, so a
     // 5-letter word both earns the coin bonus and pops 5 "BONUS"s
@@ -3701,7 +3721,8 @@
     // top of the above, not instead of it
     const superBee = word.length >= SUPER_BEE_LENGTH;
     const beeBonus = superBee ? SUPER_BEE_BONUS : 0;
-    servedWordsThisDay.push({ word, multiplier: orderMultiplier, rush: isRushOrder, bonus, beeBonus });
+    coins += bonus + beeBonus;
+    servedWordsThisDay.push({ word, coins, constraintBonus, rush: isRushOrder, bonus, beeBonus });
 
     // this week's longest-word record (shown top-left, and the
     // multiplier applied to each day's score at day's end) - tracked
@@ -3719,12 +3740,18 @@
     // a rush order served in time gets a little scattering burst of
     // "RUSH" call-outs flying out from the word, same spirit as the
     // rush badge/timer that was already on-screen for it
-    if (isRushOrder) spawnTextBurst('RUSH', 6, inputDisplay);
+    if (isRushOrder) spawnTextBurst('RUSH', 3, inputDisplay);
     // an order that stacked an extra letter ask and/or an allergy
     // clause on top of its baseline ask reads as a little "combo" -
     // either one on its own earns the call-out, not just both together
     if (requiredLetters.length > 1 || forbiddenLetters.length > 0) {
       spawnTextBurst('COMBO', 3, inputDisplay, { minDist: 50, maxDist: 100, duration: 1.1 });
+    }
+    // stacking 3+ DIFFERENT constraint types on one order (not just
+    // extra letters piled up) is rare enough to earn its own call-out
+    // on top of whatever COMBO already popped
+    if (activeModifierTypeCount >= GENIUS_MODIFIER_COUNT) {
+      spawnTextBurst('GENIUS', 3, inputDisplay, { minDist: 60, maxDist: 130, duration: 1.2 });
     }
     // a long served word gets a "BONUS" for every letter in it (5
     // letters -> 5 "BONUS"es, 6 -> 6, and so on)
@@ -4047,7 +4074,7 @@
 
   function showSummary() {
     const words = servedWordsThisDay;
-    const earned = words.reduce((sum, o) => sum + o.word.length * o.multiplier + (o.bonus || 0) + (o.beeBonus || 0), 0);
+    const earned = words.reduce((sum, o) => sum + o.coins, 0);
     const penalty = failedOrdersThisDay * COINS_PER_FAIL;
     // the week's longest word so far (never reset mid-week - see
     // startDayIntro) multiplies the whole day's net score. Defaults to
@@ -4099,19 +4126,15 @@
       return row;
     }
     words.forEach(o => {
-      // always the same order (multiplier, then RUSH, then BONUS, then
-      // BEE) so two rows with the same combo of badges always read
+      // always the same order (constraint bonus, then RUSH, then BONUS,
+      // then BEE) so two rows with the same combo of badges always read
       // identically
       const tagParts = [];
-      if (o.multiplier > 1) tagParts.push("×" + o.multiplier);
+      if (o.constraintBonus > 0) tagParts.push("+" + o.constraintBonus);
       if (o.rush) tagParts.push("RUSH");
       if (o.bonus) tagParts.push("BONUS");
       if (o.beeBonus) tagParts.push("BEE");
-      summaryListEl.append(coinLine(
-        o.word.toUpperCase(),
-        o.word.length * o.multiplier + (o.bonus || 0) + (o.beeBonus || 0),
-        tagParts.join(" ")
-      ));
+      summaryListEl.append(coinLine(o.word.toUpperCase(), o.coins, tagParts.join(" ")));
     });
     if (failedOrdersThisDay > 0) {
       const label = failedOrdersThisDay + " FAILED ORDER" + (failedOrdersThisDay > 1 ? "S" : "");
