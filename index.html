@@ -354,6 +354,13 @@
     display: none;
   }
   .order-ticket .minlength-line.visible { display: block; }
+  .order-ticket .startletter-line {
+    font-size: 0.6em;
+    line-height: 1.9;
+    margin-top: calc(var(--px) * 0.5);
+    display: none;
+  }
+  .order-ticket .startletter-line.visible { display: block; }
 
   /* the rush badge: a chunky, blinking, fully-inverted banner - the
      loudest the 1-bit palette gets without reaching for color, which
@@ -996,6 +1003,58 @@
     height: 0.85em;
   }
 
+  /* a tiny solid-white pixel-art bee silhouette, same technique as
+     .coin-icon above (an inline SVG of plain rects on a small grid,
+     image-rendering: pixelated) - antennae, a wide wing row, and a
+     tapering body, no stripes or colour since this stays strictly 1-bit */
+  .bee-icon {
+    display: inline-block;
+    width: 1.5em;
+    height: 1.2em;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 8'%3E%3Crect x='2' y='0' width='1' height='1' fill='%23fff'/%3E%3Crect x='7' y='0' width='1' height='1' fill='%23fff'/%3E%3Crect x='2' y='1' width='1' height='1' fill='%23fff'/%3E%3Crect x='7' y='1' width='1' height='1' fill='%23fff'/%3E%3Crect x='3' y='2' width='4' height='1' fill='%23fff'/%3E%3Crect x='0' y='3' width='2' height='1' fill='%23fff'/%3E%3Crect x='2' y='3' width='6' height='1' fill='%23fff'/%3E%3Crect x='8' y='3' width='2' height='1' fill='%23fff'/%3E%3Crect x='2' y='4' width='6' height='1' fill='%23fff'/%3E%3Crect x='3' y='5' width='4' height='1' fill='%23fff'/%3E%3Crect x='4' y='6' width='2' height='1' fill='%23fff'/%3E%3C/svg%3E");
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    image-rendering: pixelated;
+  }
+
+  /* the SUPER BEE swarm - each bee starts wherever spawnBees() put it
+     (random points across the whole screen, not anchored to the word)
+     and flies off in its own random direction with a zigzag wobble,
+     flipping its own sprite (scaleX) at each zag - a hard flip rather
+     than a smooth bank, same jumpy 1-bit spirit as the rest of these
+     bursts */
+  .fx-bee {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform: translate(-50%, -50%);
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: fx-bee-fly var(--fx-dur, 2.2s) steps(10, end) var(--fx-delay, 0s) both;
+  }
+  /* each zigzag leg is one keyframe pair at (nearly) the same position,
+     one step apart, with only scaleX differing between them - the
+     position glides (stepped) across the whole leg same as before, but
+     the mirror-flip itself happens inside that last ~1% sliver, so it
+     reads as a hard flip rather than the sprite smearing/squishing
+     through zero width as it interpolates from +1 to -1 */
+  @keyframes fx-bee-fly {
+    0%   { transform: translate(-50%, -50%) scaleX(1); opacity: 0; }
+    6%   { opacity: 1; }
+    19%  { transform: translate(calc(-50% + var(--dx) * 0.22 + var(--wobble)), calc(-50% + var(--dy) * 0.18 - var(--wobble))) scaleX(1); opacity: 1; }
+    20%  { transform: translate(calc(-50% + var(--dx) * 0.22 + var(--wobble)), calc(-50% + var(--dy) * 0.18 - var(--wobble))) scaleX(-1); opacity: 1; }
+    37%  { transform: translate(calc(-50% + var(--dx) * 0.42 - var(--wobble)), calc(-50% + var(--dy) * 0.48 + var(--wobble))) scaleX(-1); opacity: 1; }
+    38%  { transform: translate(calc(-50% + var(--dx) * 0.42 - var(--wobble)), calc(-50% + var(--dy) * 0.48 + var(--wobble))) scaleX(1); opacity: 1; }
+    54%  { transform: translate(calc(-50% + var(--dx) * 0.6 + var(--wobble)), calc(-50% + var(--dy) * 0.42 - var(--wobble))) scaleX(1); opacity: 1; }
+    55%  { transform: translate(calc(-50% + var(--dx) * 0.6 + var(--wobble)), calc(-50% + var(--dy) * 0.42 - var(--wobble))) scaleX(-1); opacity: 1; }
+    71%  { transform: translate(calc(-50% + var(--dx) * 0.78 - var(--wobble)), calc(-50% + var(--dy) * 0.78 + var(--wobble))) scaleX(-1); opacity: 1; }
+    72%  { transform: translate(calc(-50% + var(--dx) * 0.78 - var(--wobble)), calc(-50% + var(--dy) * 0.78 + var(--wobble))) scaleX(1); opacity: 1; }
+    89%  { transform: translate(calc(-50% + var(--dx) * 0.94 + var(--wobble)), calc(-50% + var(--dy) * 0.9 - var(--wobble))) scaleX(1); opacity: 1; }
+    90%  { transform: translate(calc(-50% + var(--dx) * 0.94 + var(--wobble)), calc(-50% + var(--dy) * 0.9 - var(--wobble))) scaleX(-1); opacity: 1; }
+    100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scaleX(-1); opacity: 0; }
+  }
+
   /* --- celebration bursts: RUSH!/COMBO! text and coin particles ---
      a fixed full-screen layer sitting above the keyboard and order
      ticket but, crucially, BEHIND the word the player is typing
@@ -1316,6 +1375,30 @@
   }
   .top-btn:active {
     background: rgba(255, 255, 255, 0.22);
+  }
+
+  /* top-left counterpart to the top-bar's icons at top-right: this
+     week's longest served word so far and its letter count, the same
+     number that multiplies each day's score at day's end. Stays empty/
+     hidden - rather than showing "0" - until a word's actually been
+     served this week, and fades/hides the same along with the rest of
+     #gameContent's children between rounds (see .game-content.hidden) */
+  .week-record {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 20;
+    padding: calc(env(safe-area-inset-top) + var(--px) * 0.7)
+             0 0 calc(env(safe-area-inset-left) + var(--px) * 0.7);
+    font-size: 0.5em;
+    letter-spacing: 1px;
+    opacity: 0.8;
+    display: none;
+  }
+  .week-record.visible { display: block; }
+  .week-record-len {
+    margin-left: 5px;
+    opacity: 0.75;
   }
 
   /* play (triangle) / pause (two bars) - one button, swaps icon by
@@ -2071,6 +2154,14 @@
     </button>
   </div>
 
+  <!-- this week's longest served word so far, top-left counterpart to
+       the top-bar's icons at top-right - hidden until the player has
+       actually served a word this week; see updateWeekRecordDisplay() -->
+  <div class="week-record" id="weekRecord" aria-hidden="true">
+    <span id="weekRecordWord"></span>
+    <span class="week-record-len" id="weekRecordLen"></span>
+  </div>
+
   <h1>ORDER UP</h1>
 
   <div class="order-row">
@@ -2081,6 +2172,7 @@
       <div class="rush-badge" id="rushBadge">RUSH ORDER!</div>
       <div class="prompt" id="promptText">LOADING ORDER...</div>
       <div class="minlength-line" id="minLengthLine"></div>
+      <div class="startletter-line" id="startLetterLine"></div>
       <div class="allergy-line" id="allergyLine"></div>
     </div>
   </div>
@@ -2133,7 +2225,7 @@
       <div class="summary-list" id="summaryList"></div>
       <div class="summary-totals">
         <div class="summary-row summary-row-total">
-          <span class="row-label">TODAY</span>
+          <span class="row-label">TODAY<span class="row-tags" id="summaryTodayTag"></span></span>
           <span class="coin-line"><span id="summaryCoinsSign">+</span><span class="row-amount" id="summaryCoins">0</span><span class="coin-icon"></span></span>
         </div>
         <div class="summary-row summary-row-total">
@@ -2503,6 +2595,10 @@
   const promptText = document.getElementById('promptText');
   const allergyLine = document.getElementById('allergyLine');
   const minLengthLine = document.getElementById('minLengthLine');
+  const startLetterLine = document.getElementById('startLetterLine');
+  const weekRecordEl = document.getElementById('weekRecord');
+  const weekRecordWordEl = document.getElementById('weekRecordWord');
+  const weekRecordLenEl = document.getElementById('weekRecordLen');
   const rushBadge = document.getElementById('rushBadge');
   const orderTicketEl = document.querySelector('.order-ticket');
   const feedback = document.getElementById('feedback');
@@ -2523,6 +2619,7 @@
   const summaryListEl = document.getElementById('summaryList');
   const summaryCoinsEl = document.getElementById('summaryCoins');
   const summaryCoinsSignEl = document.getElementById('summaryCoinsSign');
+  const summaryTodayTagEl = document.getElementById('summaryTodayTag');
   const sceneGoBtn = document.getElementById('sceneGoBtn');
   const summaryGoBtn = document.getElementById('summaryGoBtn');
   const summaryWalletEl = document.getElementById('summaryWallet');
@@ -2857,6 +2954,10 @@
   // usual length x multiplier coin math, not scaled by it
   const LONG_WORD_LENGTH = 5;
   const LONG_WORD_BONUS = 5;
+  // a word this long or longer is rare enough to get its own, bigger
+  // celebration on top of the usual long-word bonus above
+  const SUPER_BEE_LENGTH = 8;
+  const SUPER_BEE_BONUS = 10;
   // how many orders today have already asked for each letter - used to
   // weight that letter down for the rest of the day (see
   // pickRequiredLetters) so the same letter doesn't keep coming back
@@ -2887,11 +2988,19 @@
 
   const alphabet = "abcdefghijklmnopqrstuvwxyz".split("");
 
+  // the longest word served so far THIS WEEK (across every day in it,
+  // not reset between days) - shown top-left all game long, and used
+  // as a multiplier on each day's score at day's end. Reset back to
+  // nothing the moment a new week's day 1 starts (see startDayIntro).
+  let weekLongestWord = "";
+  let weekLongestWordLen = 0;
+
   let currentWord = "";
   let requiredLetters = [];
   let doubleLetter = null; // one of requiredLetters that must appear at least twice, or null
   let forbiddenLetters = [];
   let minWordLength = null; // null, or a minimum word length the typed word must meet
+  let startLetter = null; // null, or a letter the typed word must open with
   let orderMultiplier = 1;
   let isRushOrder = false;
   // decided fresh each day in beginDay(): which order number (if any is
@@ -3168,6 +3277,35 @@
     minLengthLine.classList.add('visible');
   }
 
+  // "STARTS WITH "X"" - same per-character animated build, same
+  // highlighted-letter treatment as the main prompt's own letters
+  function setStartLetterText(letter) {
+    startLetterLine.textContent = "";
+    if (!letter) {
+      startLetterLine.classList.remove('visible');
+      return;
+    }
+    const state = { i: 0 };
+    appendAnimatedChars(startLetterLine, 'STARTS WITH "', state);
+    appendAnimatedChars(startLetterLine, letter.toUpperCase(), state, 'letters');
+    appendAnimatedChars(startLetterLine, '"', state);
+    startLetterLine.classList.add('visible');
+  }
+
+  // refreshes the top-left "longest word this week" badge from
+  // whatever weekLongestWord/weekLongestWordLen currently hold -
+  // called once a new record is set, and once when a new week starts
+  // (clearing it back to hidden)
+  function updateWeekRecordDisplay() {
+    if (!weekLongestWordLen) {
+      weekRecordEl.classList.remove('visible');
+      return;
+    }
+    weekRecordWordEl.textContent = weekLongestWord.toUpperCase();
+    weekRecordLenEl.textContent = "(" + weekLongestWordLen + ")";
+    weekRecordEl.classList.add('visible');
+  }
+
   function countOccurrences(word, letter) {
     let n = 0;
     for (const ch of word) if (ch === letter) n++;
@@ -3180,11 +3318,11 @@
   // gets, and start out rare: early days lean toward 0 or 1 so a day 1
   // order reads as "one letter" or "one letter and one allergy" rather
   // than everything piled on together
-  const MODIFIER_KINDS = ["extraLetters", "allergy", "doubleLetter", "minLength"];
+  const MODIFIER_KINDS = ["extraLetters", "allergy", "doubleLetter", "minLength", "startLetter"];
   // the repeat-letter ask ("I WANT A "H", "H"") reads a bit samey next
   // to the others, so it's weighted well below the rest rather than
   // picked equally among them
-  const MODIFIER_WEIGHTS = { extraLetters: 3, allergy: 3, doubleLetter: 1, minLength: 3 };
+  const MODIFIER_WEIGHTS = { extraLetters: 3, allergy: 3, doubleLetter: 1, minLength: 3, startLetter: 3 };
   function pickModifierCount(day) {
     // day 5 of every week is that week's hard day: a bare order (just
     // the one baseline required letter and nothing else) never comes
@@ -3329,6 +3467,20 @@
     return Math.min(9, floor + Math.floor(Math.random() * 3));
   }
 
+  // "must start with X" - only when "startLetter" was chosen. X doesn't
+  // have to be one of the required letters (it's a separate clause,
+  // and a word can satisfy both by having that letter do double duty
+  // as its first letter too) - it just can't be one of the forbidden
+  // ones, which would make the order impossible, or a missing key the
+  // player has no way to type
+  function pickStartLetter(active, forbidden) {
+    if (!active.has("startLetter")) return null;
+    const common = "aeioustrnlmdcpgbhfy".split("");
+    const pool = common.filter(l => !forbidden.includes(l) && !missingLetters.has(l));
+    if (!pool.length) return null;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
   function newOrder() {
     // a stray setTimeout from a success/fail can still land after the
     // day has already ended (summary/next day's intro) - ignore it
@@ -3351,11 +3503,12 @@
     doubleLetter = pickDoubleLetter(activeModifiers, requiredLetters);
     forbiddenLetters = pickForbiddenLetters(activeModifiers, requiredLetters, dayNumber);
     minWordLength = pickMinLength(activeModifiers, requiredLetters, doubleLetter);
+    startLetter = pickStartLetter(activeModifiers, forbiddenLetters);
 
     // the coin multiplier is tracked but never shown here - it only
     // appears added up in the end-of-day recap
     const baseMultiplier = requiredLetters.length + forbiddenLetters.length
-      + (doubleLetter ? 1 : 0) + (minWordLength ? 1 : 0);
+      + (doubleLetter ? 1 : 0) + (minWordLength ? 1 : 0) + (startLetter ? 1 : 0);
     orderMultiplier = baseMultiplier * (isRushOrder ? 3 : 1);
 
     currentCustomer = pickCustomer();
@@ -3372,6 +3525,7 @@
     setPromptText(requiredLetters, doubleLetter);
     setAllergyText(forbiddenLetters);
     setMinLengthText(minWordLength);
+    setStartLetterText(startLetter);
     scheduleOrderBabble(promptText.textContent);
 
     // only rush orders are timed now - a normal order gives the player
@@ -3437,7 +3591,8 @@
     );
     const brokeAllergy = forbiddenLetters.some(l => word.includes(l));
     const meetsMinLength = !minWordLength || word.length >= minWordLength;
-    if (hasAll && !brokeAllergy && meetsMinLength && isRealWord(word)) {
+    const meetsStartLetter = !startLetter || word[0] === startLetter;
+    if (hasAll && !brokeAllergy && meetsMinLength && meetsStartLetter && isRealWord(word)) {
       successOrder(word);
     } else {
       failOrder(word);
@@ -3505,6 +3660,35 @@
     }
   }
 
+  // the "SUPER BEE" swarm - unlike spawnTextBurst/spawnCoinBurst, these
+  // don't radiate out from one anchor point: each bee starts somewhere
+  // random on screen and flies off across a big chunk of it, so the
+  // swarm reads as loose and roaming rather than another burst
+  // centered on the word
+  function spawnBees(count) {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement('div');
+      el.className = 'fx-bee bee-icon';
+      const startX = Math.random() * vw;
+      const startY = Math.random() * vh;
+      // a sizeable chunk of the viewport in a random direction - these
+      // are meant to cover real ground, not just drift a little
+      const dx = (Math.random() * 2 - 1) * vw * 0.55;
+      const dy = (Math.random() * 2 - 1) * vh * 0.5;
+      const particleDur = 1.8 + Math.random() * 1.1;
+      el.style.left = startX + 'px';
+      el.style.top = startY + 'px';
+      el.style.setProperty('--dx', dx.toFixed(1) + 'px');
+      el.style.setProperty('--dy', dy.toFixed(1) + 'px');
+      el.style.setProperty('--wobble', (18 + Math.random() * 26).toFixed(0) + 'px');
+      el.style.setProperty('--fx-dur', particleDur.toFixed(2) + 's');
+      el.style.setProperty('--fx-delay', (Math.random() * 0.5).toFixed(2) + 's');
+      fxLayerEl.appendChild(el);
+      setTimeout(() => el.remove(), (particleDur + 0.6) * 1000);
+    }
+  }
+
   function successOrder(word) {
     locked = true;
     clearInterval(timerInterval);
@@ -3513,7 +3697,22 @@
     // same threshold the BONUS text burst below keys off, so a
     // 5-letter word both earns the coin bonus and pops 5 "BONUS"s
     const bonus = word.length >= LONG_WORD_LENGTH ? LONG_WORD_BONUS : 0;
-    servedWordsThisDay.push({ word, multiplier: orderMultiplier, rush: isRushOrder, bonus });
+    // an 8+ letter word is rare enough to earn its own extra reward on
+    // top of the above, not instead of it
+    const superBee = word.length >= SUPER_BEE_LENGTH;
+    const beeBonus = superBee ? SUPER_BEE_BONUS : 0;
+    servedWordsThisDay.push({ word, multiplier: orderMultiplier, rush: isRushOrder, bonus, beeBonus });
+
+    // this week's longest-word record (shown top-left, and the
+    // multiplier applied to each day's score at day's end) - tracked
+    // from day 1 of the week, never reset mid-week, only at a new
+    // week's own day 1 (see startDayIntro)
+    if (word.length > weekLongestWordLen) {
+      weekLongestWordLen = word.length;
+      weekLongestWord = word;
+      updateWeekRecordDisplay();
+    }
+
     feedback.textContent = successReactionFor(word);
     feedback.className = "feedback success-pop";
     animateSuccessWord(word);
@@ -3538,11 +3737,21 @@
       // player's eye is still reading what they typed
       spawnTextBurst('BONUS', word.length, inputDisplay, { minDist: 70, maxDist: 170, duration: 1.3, startRadius: 50 });
     }
+    // the jackpot case: an 8+ letter word gets its own "SUPER BEE"
+    // call-out plus a little swarm of mini pixel bees let loose across
+    // the whole screen, not just around the word - a bigger, roomier
+    // celebration than the other bursts, which all stay anchored near
+    // where the player was typing
+    if (superBee) {
+      spawnTextBurst('SUPER BEE', 3, inputDisplay, { minDist: 70, maxDist: 160, duration: 1.3, startRadius: 55 });
+      spawnBees(10);
+    }
     // this was the last order of the day (the day's clock ran out while
     // it was still up) - end the day instead of handing out another one.
     // Left a bit longer than the old 1.5s so the bigger/longer-lived
-    // bursts above have room to fully play out first.
-    pausableSetTimeout(dayEndPending ? endDay : newOrder, 1900);
+    // bursts above have room to fully play out first - and longer
+    // still for a super bee swarm, which roams the screen for a while
+    pausableSetTimeout(dayEndPending ? endDay : newOrder, superBee ? 2800 : 1900);
   }
 
   // the word bounces once, then each letter jumbles off on its own
@@ -3732,6 +3941,14 @@
     const { weekNum, dayInWeek } = weekInfo(n);
     sceneWeekLabelEl.textContent = "WEEK " + weekNum;
     sceneDayTextEl.textContent = "DAY " + dayInWeek;
+    // a new week starting (day 1 of it) wipes last week's longest-word
+    // record clean, before the player can type anything that could
+    // start a new one
+    if (dayInWeek === 1) {
+      weekLongestWord = "";
+      weekLongestWordLen = 0;
+      updateWeekRecordDisplay();
+    }
     // snap BEFORE adding .visible, not after: adding it immediately
     // starts the panel's scale(0.85) pop-in animation, and snapping a
     // moment too late measures the panel mid-animation (already
@@ -3830,15 +4047,23 @@
 
   function showSummary() {
     const words = servedWordsThisDay;
-    const earned = words.reduce((sum, o) => sum + o.word.length * o.multiplier + (o.bonus || 0), 0);
+    const earned = words.reduce((sum, o) => sum + o.word.length * o.multiplier + (o.bonus || 0) + (o.beeBonus || 0), 0);
     const penalty = failedOrdersThisDay * COINS_PER_FAIL;
-    const coinTotal = earned - penalty;
+    // the week's longest word so far (never reset mid-week - see
+    // startDayIntro) multiplies the whole day's net score. Defaults to
+    // 1 - no change - until a word's actually been served this week,
+    // so a record that hasn't started yet never zeroes a day out
+    const recordMultiplier = weekLongestWordLen || 1;
+    const coinTotal = (earned - penalty) * recordMultiplier;
 
     const { weekNum, dayInWeek } = weekInfo(dayNumber);
     summaryWeekLabelEl.textContent = "WEEK " + weekNum;
     summaryTitleEl.textContent = "DAY " + dayInWeek + " COMPLETE";
     summaryCoinsSignEl.textContent = coinTotal < 0 ? "-" : "+";
     summaryCoinsEl.textContent = Math.abs(coinTotal);
+    // only shown once the week's record has actually kicked in (×1 is
+    // a no-op not worth calling out)
+    summaryTodayTagEl.textContent = recordMultiplier > 1 ? "×" + recordMultiplier : "";
 
     // built from DOM nodes, not an HTML string - the recap's text
     // always comes from words typed on the on-screen a-z keyboard or
@@ -3874,15 +4099,17 @@
       return row;
     }
     words.forEach(o => {
-      // always the same order (multiplier, then RUSH, then BONUS) so
-      // two rows with the same combo of badges always read identically
+      // always the same order (multiplier, then RUSH, then BONUS, then
+      // BEE) so two rows with the same combo of badges always read
+      // identically
       const tagParts = [];
       if (o.multiplier > 1) tagParts.push("×" + o.multiplier);
       if (o.rush) tagParts.push("RUSH");
       if (o.bonus) tagParts.push("BONUS");
+      if (o.beeBonus) tagParts.push("BEE");
       summaryListEl.append(coinLine(
         o.word.toUpperCase(),
-        o.word.length * o.multiplier + (o.bonus || 0),
+        o.word.length * o.multiplier + (o.bonus || 0) + (o.beeBonus || 0),
         tagParts.join(" ")
       ));
     });
