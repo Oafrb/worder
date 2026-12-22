@@ -2269,7 +2269,12 @@
     return dictionary ? dictionary.has(word) : true;
   }
 
-  // --- saved progress (day number, coins, and which keys are fixed) ---
+  // --- saved progress ---
+  // the day, coins, fixed keys, this week's best word, and - once a day is
+  // over - that day's results. Only ever written at three moments: a day
+  // ending, a key being bought, and moving on to the next day. Nothing is
+  // written DURING a day, which is what makes closing the game half way
+  // through one simply start that day over, exactly as it began.
   // localStorage, not a cookie or any server: it only ever leaves this
   // browser. Namespaced and versioned so a future save-format change
   // can tell old saves apart instead of misreading them, and every
@@ -2290,14 +2295,31 @@
       if (!data || typeof data !== 'object') return null;
       const { dayNumber: d, walletCoins: c, savedAt: t } = data;
       if (![d, c, t].every(Number.isFinite)) return null;
-      if (d < 1 || c < 0 || t > Date.now()) return null; // a future timestamp is clearly bad data
+      // a save from well into the future is clearly bad data - but phones
+      // nudge their own clocks, so being a little ahead is not
+      if (d < 1 || c < 0 || t > Date.now() + 24 * 60 * 60 * 1000) return null;
       if (Date.now() - t > SAVE_MAX_AGE_MS) return null; // too old - start fresh rather than resurrect it
       // added later than the rest: a save from before it existed simply
       // has no fixed keys, and anything that isn't a key that starts out
       // broken is ignored
       const fixedKeys = Array.isArray(data.fixedKeys)
         ? data.fixedKeys.filter(l => MISSING_LETTERS_START.includes(l)) : [];
-      return { dayNumber: Math.floor(d), walletCoins: Math.floor(c), fixedKeys };
+      const isWord = (w) => typeof w === 'string' && /^[a-z]{1,20}$/.test(w);
+      const bestWord = isWord(data.bestWord) ? data.bestWord : "";
+      // only there if the day was finished but not yet moved on from
+      const r = data.results;
+      const amount = (n) => Number.isFinite(n) && n >= 0;
+      const results = r && typeof r === 'object' && amount(r.failed) && Array.isArray(r.words)
+        && r.words.every(o => o && isWord(o.word) && amount(o.coins))
+        ? {
+          failed: Math.floor(r.failed),
+          words: r.words.map(o => ({
+            word: o.word, coins: Math.floor(o.coins), rush: !!o.rush,
+            constraintBonus: amount(o.constraintBonus) ? Math.floor(o.constraintBonus) : 0,
+            bonus: o.bonus ? LONG_WORD_BONUS : 0, beeBonus: o.beeBonus ? SUPER_BEE_BONUS : 0,
+          })),
+        } : null;
+      return { dayNumber: Math.floor(d), walletCoins: Math.floor(c), fixedKeys, bestWord, results };
     } catch (e) {
       // corrupted JSON, storage disabled (private browsing in some
       // browsers), quota exceeded, etc. - fail safe, start fresh
@@ -2308,7 +2330,9 @@
   function saveProgress() {
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({
-        v: 1, dayNumber, walletCoins, fixedKeys: fixedKeys(), savedAt: Date.now()
+        v: 1, dayNumber, walletCoins, fixedKeys: fixedKeys(), bestWord: weekLongestWord,
+        results: dayIsDone ? { words: servedWordsThisDay, failed: failedOrdersThisDay } : null,
+        savedAt: Date.now()
       }));
     } catch (e) {
       // storage unavailable - not fatal, this run just won't be remembered
@@ -2731,6 +2755,9 @@
   let dayEndPending = false;
   let servedWordsThisDay = [];
   let failedOrdersThisDay = 0;
+  // true from the moment a day is over and paid out until the next one is
+  // moved on to - i.e. all through its recap and the shop
+  let dayIsDone = false;
   const COINS_PER_FAIL = 2;
   // +2 coins for every single thing an order asks for - each wanted
   // letter, each allergy letter, a double, a minimum length, a starting
@@ -3793,6 +3820,7 @@
     gamePhase = 'playing';
     dayTimeLeft = DAY_DURATION_MS;
     dayEndPending = false;
+    dayIsDone = false;
     servedWordsThisDay = [];
     failedOrdersThisDay = 0;
     orderNum = 0;
@@ -3837,6 +3865,7 @@
   }
 
   function endDay() {
+    if (dayIsDone) return; // a day is only ever paid out once
     gamePhase = 'summary';
     locked = true;
     clearInterval(timerInterval);
@@ -3854,7 +3883,26 @@
     // cleanly well before that handoff happens.
     if (bgVideo) bgVideo.classList.remove('visible');
     sfx('close');
-    setTimeout(showSummary, 600);
+    // paid out and saved right here, not when the recap appears: closing
+    // the game at any point from now on keeps the whole day, and reopening
+    // it comes back to this recap without paying it out a second time
+    const walletBefore = walletCoins;
+    walletCoins = Math.max(0, walletCoins + dayTotals().total);
+    dayIsDone = true;
+    saveProgress();
+    setTimeout(() => showSummary(walletBefore), 600);
+  }
+
+  // what the day's orders came to
+  function dayTotals() {
+    const earned = servedWordsThisDay.reduce((sum, o) => sum + o.coins, 0);
+    const penalty = failedOrdersThisDay * COINS_PER_FAIL;
+    // the week's longest word so far (never reset mid-week - see
+    // startDayIntro) multiplies the whole day's net score. Defaults to
+    // 1 - no change - until a word's actually been served this week,
+    // so a record that hasn't started yet never zeroes a day out
+    const times = weekLongestWordLen || 1;
+    return { penalty, net: earned - penalty, times, total: (earned - penalty) * times };
   }
 
   // rings the day up: each row lands with its own coin, TODAY counts up,
@@ -3922,16 +3970,13 @@
     };
   }
 
-  function showSummary() {
+  // the coins are already in the wallet by the time this is called -
+  // walletBefore is only what to count up from. With no walletBefore (a
+  // returning player who closed the game on this screen) there's nothing
+  // left to ring up, so it opens already finished.
+  function showSummary(walletBefore) {
     const words = servedWordsThisDay;
-    const earned = words.reduce((sum, o) => sum + o.coins, 0);
-    const penalty = failedOrdersThisDay * COINS_PER_FAIL;
-    // the week's longest word so far (never reset mid-week - see
-    // startDayIntro) multiplies the whole day's net score. Defaults to
-    // 1 - no change - until a word's actually been served this week,
-    // so a record that hasn't started yet never zeroes a day out
-    const recordMultiplier = weekLongestWordLen || 1;
-    const coinTotal = (earned - penalty) * recordMultiplier;
+    const { penalty, net, times, total: coinTotal } = dayTotals();
 
     const { weekNum, dayInWeek } = weekInfo(dayNumber);
     summaryWeekLabelEl.textContent = "WEEK " + weekNum;
@@ -3995,15 +4040,11 @@
       summaryListEl.append(row);
     }
 
-    // today's coins settle into the spendable wallet now, so the shop
-    // (opened from this screen) always reflects the up-to-date total
-    const walletBefore = walletCoins;
-    walletCoins = Math.max(0, walletCoins + coinTotal);
-    saveProgress();
     const stopRecap = playRecap({
-      rows: rowCount, failed: failedOrdersThisDay > 0,
-      net: earned - penalty, times: recordMultiplier, total: coinTotal, walletBefore, wallet: walletCoins,
+      rows: rowCount, failed: failedOrdersThisDay > 0, net, times, total: coinTotal,
+      walletBefore: walletBefore === undefined ? walletCoins : walletBefore, wallet: walletCoins,
     });
+    if (walletBefore === undefined) stopRecap();
 
     summaryOverlayEl.classList.add('visible');
 
@@ -4031,6 +4072,7 @@
       summaryOverlayEl.classList.remove('visible');
       shopOverlayEl.classList.remove('visible');
       dayNumber++;
+      dayIsDone = false;
       saveProgress();
       setTimeout(() => showWeekProgress(dayNumber), 700);
     }
@@ -4217,6 +4259,7 @@
     // a brand new game: the keys go back to how everyone starts, too
     walletCoins = 0;
     dayNumber = 1;
+    dayIsDone = false;
     setUpKeys();
     clearProgress();
     isPaused = false;
@@ -4230,17 +4273,30 @@
     setTimeout(() => startDayIntro(1), 500);
   });
 
-  // --- restore a returning player's day, coins and fixed keys, if any ---
+  // --- pick a returning player's game back up, if there is one ---
   // a fresh player (nothing saved, or a save too old/invalid to trust)
   // still gets the one-time welcome scene; a returning player skips
   // straight to their saved day's intro card instead of seeing "welcome"
-  // again and being reset back to day 1.
+  // again and being reset back to day 1 - or, if they closed the game on a
+  // day's recap or in the shop, back to that recap, so they never lose
+  // their chance to spend what they'd just earned.
   const saved = loadProgress();
   if (saved) {
     dayNumber = saved.dayNumber;
     walletCoins = saved.walletCoins;
     setUpKeys(saved.fixedKeys);
-    startDayIntro(dayNumber);
+    weekLongestWord = saved.bestWord;
+    weekLongestWordLen = saved.bestWord.length;
+    updateWeekRecordDisplay();
+    if (saved.results) {
+      servedWordsThisDay = saved.results.words;
+      failedOrdersThisDay = saved.results.failed;
+      dayIsDone = true;
+      gamePhase = 'summary';
+      showSummary();
+    } else {
+      startDayIntro(dayNumber);
+    }
   } else {
     playIntroScene(() => startDayIntro(dayNumber));
   }
