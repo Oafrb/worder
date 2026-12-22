@@ -1536,7 +1536,7 @@
     <div class="mascot" data-mood="shock"></div>
     <div class="title-group">
       <div class="scene-day">RESTART?</div>
-      <div class="restart-confirm-sub">BACK TO DAY 1, 0 COINS</div>
+      <div class="restart-confirm-sub">BACK TO DAY 1, 0 COINS<br>AND BROKEN KEYS</div>
     </div>
     <div class="btn-row">
       <button type="button" class="btn quiet" id="restartNoBtn">CANCEL</button>
@@ -2269,7 +2269,7 @@
     return dictionary ? dictionary.has(word) : true;
   }
 
-  // --- saved progress (day number + coins only) ---
+  // --- saved progress (day number, coins, and which keys are fixed) ---
   // localStorage, not a cookie or any server: it only ever leaves this
   // browser. Namespaced and versioned so a future save-format change
   // can tell old saves apart instead of misreading them, and every
@@ -2292,7 +2292,12 @@
       if (![d, c, t].every(Number.isFinite)) return null;
       if (d < 1 || c < 0 || t > Date.now()) return null; // a future timestamp is clearly bad data
       if (Date.now() - t > SAVE_MAX_AGE_MS) return null; // too old - start fresh rather than resurrect it
-      return { dayNumber: Math.floor(d), walletCoins: Math.floor(c) };
+      // added later than the rest: a save from before it existed simply
+      // has no fixed keys, and anything that isn't a key that starts out
+      // broken is ignored
+      const fixedKeys = Array.isArray(data.fixedKeys)
+        ? data.fixedKeys.filter(l => MISSING_LETTERS_START.includes(l)) : [];
+      return { dayNumber: Math.floor(d), walletCoins: Math.floor(c), fixedKeys };
     } catch (e) {
       // corrupted JSON, storage disabled (private browsing in some
       // browsers), quota exceeded, etc. - fail safe, start fresh
@@ -2303,7 +2308,7 @@
   function saveProgress() {
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({
-        v: 1, dayNumber, walletCoins, savedAt: Date.now()
+        v: 1, dayNumber, walletCoins, fixedKeys: fixedKeys(), savedAt: Date.now()
       }));
     } catch (e) {
       // storage unavailable - not fatal, this run just won't be remembered
@@ -2527,11 +2532,20 @@
   // from the keyboard - not randomized, so everyone sees the same
   // starting layout
   const MISSING_LETTERS_START = ["a", "d", "u", "v", "x", "z", "i", "q", "c", "s", "h"];
-  MISSING_LETTERS_START.forEach(letter => {
-    missingLetters.add(letter);
-    const keyEl = keyElsByLetter[letter];
-    if (keyEl) keyEl.classList.add('missing');
-  });
+  // puts the keyboard in its starting state, minus any keys already fixed:
+  // none for a new game, the saved ones for a returning player
+  function setUpKeys(alreadyFixed = []) {
+    MISSING_LETTERS_START.forEach(letter => {
+      const broken = !alreadyFixed.includes(letter);
+      if (broken) missingLetters.add(letter); else missingLetters.delete(letter);
+      const keyEl = keyElsByLetter[letter];
+      if (keyEl) keyEl.classList.toggle('missing', broken);
+    });
+  }
+  function fixedKeys() {
+    return MISSING_LETTERS_START.filter(l => !missingLetters.has(l));
+  }
+  setUpKeys();
 
   const VOWELS = new Set(["a", "e", "i", "o", "u"]);
   const CONSONANTS = new Set("bcdfghjklmnpqrstvwxyz".split(""));
@@ -2543,11 +2557,11 @@
   // each category's own price doubles with every purchase FROM THAT
   // category - buying a vowel doubles only the next vowel's price,
   // the consonant price is untouched until a consonant is bought.
-  // Not persisted across a reload, same as missingLetters itself: both
-  // reset to their fixed starting state together.
-  const shopPurchaseCount = { vowel: 0, consonant: 0 };
+  // Counted from the keys themselves rather than kept as a separate
+  // tally, so the price is always right for a restored save too.
   function shopPrice(cat) {
-    return cat.basePrice * Math.pow(2, shopPurchaseCount[cat.key]);
+    const bought = fixedKeys().filter(l => cat.letters.has(l)).length;
+    return cat.basePrice * Math.pow(2, bought);
   }
 
   // the "you got it!" popup shown right after a purchase - the actual
@@ -2633,7 +2647,6 @@
         shopBusy = true;
         stopShopFlick();
         walletCoins -= livePrice;
-        shopPurchaseCount[cat.key]++;
         const letter = broken[Math.floor(Math.random() * broken.length)];
         missingLetters.delete(letter);
         const keyEl = keyElsByLetter[letter];
@@ -4201,8 +4214,10 @@
     cancelAllTimeouts();
     clearInterval(dayTimerInterval);
     clearInterval(timerInterval);
+    // a brand new game: the keys go back to how everyone starts, too
     walletCoins = 0;
     dayNumber = 1;
+    setUpKeys();
     clearProgress();
     isPaused = false;
     playPauseBtn.classList.remove('on');
@@ -4215,7 +4230,7 @@
     setTimeout(() => startDayIntro(1), 500);
   });
 
-  // --- restore a returning player's day number + coins, if any ---
+  // --- restore a returning player's day, coins and fixed keys, if any ---
   // a fresh player (nothing saved, or a save too old/invalid to trust)
   // still gets the one-time welcome scene; a returning player skips
   // straight to their saved day's intro card instead of seeing "welcome"
@@ -4224,6 +4239,7 @@
   if (saved) {
     dayNumber = saved.dayNumber;
     walletCoins = saved.walletCoins;
+    setUpKeys(saved.fixedKeys);
     startDayIntro(dayNumber);
   } else {
     playIntroScene(() => startDayIntro(dayNumber));
