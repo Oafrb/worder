@@ -358,6 +358,8 @@
   }
   /* red reads instantly as "danger" in a way no 1-bit pattern does */
   .order-ticket .letters.allergic { background: var(--miss); color: #fff; }
+  /* the easiest ask to miss, so it always comes first, underlined */
+  .order-ticket .starts { line-height: 1; border-bottom: var(--u) solid var(--fg); }
   .allergy-line, .minlength-line, .startletter-line { display: none; }
   .allergy-line.visible, .minlength-line.visible, .startletter-line.visible { display: block; }
   /* a whole word never splits across two lines */
@@ -763,6 +765,10 @@
     padding: calc(var(--u) * 3) calc(var(--u) * 4) calc(var(--u) * 2) calc(var(--u) * 5);
     animation: rush-badge-blink 0.9s steps(1) infinite;
   }
+  /* every letter in this font carries a blank column on its right, which
+     leaves centred words a touch left of centre. This evens them up */
+  h1, .scene-day, .week-label, .btn, .bonus-note > * { text-indent: 0.125em; }
+  .shop-title .scene-day { text-indent: 0; }
   .title-group { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 4); }
   .summary-overlay .scene-day { font-size: var(--fl); }
   .restart-confirm-sub { font-size: var(--fm); line-height: 1.6; }
@@ -771,6 +777,9 @@
      steams, and changes its mood with what's going on (setMood()) */
   .mascot { position: relative; animation: mug-bob 1.6s steps(1, end) infinite; }
   .mascot .px { --s: var(--ms, calc(var(--u) * 2)); }
+  /* the handle sticks out 4 pixels on the right. Matching that on the left
+     centres the cup itself, and its face, over the words below */
+  .day-panel > .mascot { padding-left: calc(var(--ms, calc(var(--u) * 2)) * 4); }
   @keyframes mug-bob { 50% { transform: translateY(calc(var(--u) * -1)); } }
   .mascot .steam-b, .mascot .eyes-shut { opacity: 0; }
   .mascot .steam-a { animation: swap-out 0.9s steps(1, end) infinite; }
@@ -1470,9 +1479,9 @@
     <div class="order-ticket pixel-box">
       <i data-art="tail" class="ticket-tail"></i>
       <div class="rush-badge" id="rushBadge">RUSH ORDER!</div>
+      <div class="startletter-line" id="startLetterLine"></div>
       <div class="prompt" id="promptText">LOADING ORDER...</div>
       <div class="minlength-line" id="minLengthLine"></div>
-      <div class="startletter-line" id="startLetterLine"></div>
       <div class="allergy-line" id="allergyLine"></div>
     </div>
   </div>
@@ -1619,14 +1628,14 @@
   // perfectly sharp on any screen and need no image downloads.
   // ====================================================================
   const ART = {
-    mug: "...############......./.##oooooooooooo##...../#oooooooooooooooo#..../###oooooooooooo###..../#####################./######################/##################..##/##################..##/##################..##/##################..##/######################/.####################./.################...../..##############....../...############......./....................../.##################.../...##############.....",
+    mug: "...############......./.##oooooooooooo##...../#oooooooooooooooo#..../###oooooooooooo###..../#####################./######################/##################..##/##################..##/##################..##/##################..##/######################/.####################./.################...../..##############....../...############......./....................../##################..../..##############......",
     f_happy: ".oo......oo./.oo......oo./.oo.o..o.oo./.....oo...../............",
     f_joy: ".oo......oo./o..o....o..o/....oooo..../....oooo..../.....oo.....",
     f_sleep: "............/o..o....o..o/.oo......oo./.....oo...../............",
     f_sad: ".oo......oo./.oo......oo./.....oo...../....o..o..../............",
     f_shock: "ooo......ooo/o.o......o.o/ooo..oo..ooo/.....oo...../............",
-    steam0: "..#.....#.../.#.....#..../.#.....#..../..#.....#.../...#.....#../...#.....#../..#.....#...",
-    steam1: "...#.....#../...#.....#../..#.....#.../.#.....#..../.#.....#..../..#.....#.../...#.....#..",
+    steam0: "..#......#../.#......#.../.#......#.../..#......#../...#......#./...#......#./..#......#..",
+    steam1: "...#......#./...#......#./..#......#../.#......#.../.#......#.../..#......#../...#......#.",
     bee0: "...##.##...#..#../..#oo#oo#..#..#../..#oo#oo#.######./...#oo#oo########/..######o########/.##o##o#o#o####o#/###o##o#o#o####o#/.##o##o#o###oo###/..######o.######.",
     bee1: "...........#..#../...........#..#../.####.###.######./#oooo#ooo########/..######o########/.##o##o#o#o####o#/###o##o#o#o####o#/.##o##o#o###oo###/..######o.######.",
     coin0: "..#####../.#######./###o#o###/##ooooo##/##ooooo##/###ooo###/####o####/.#######./..#####..",
@@ -2314,52 +2323,71 @@
   }
 
   // --- word dictionary (for checking a submitted word is a real word) ---
-  // Loaded as one newline-separated text file rather than JSON: no quote/
-  // comma overhead per word, so it's the smallest plain-text shape for
-  // ~172k words (~1.7MB raw, ~450KB as the gzip/brotli every static host
-  // here already serves text as - this fetch costs one small compressed
-  // download, not 1.7MB over the wire). Parsed once into a Set, so every
-  // lookup during play afterwards is O(1) and effectively free - there is
-  // no per-keystroke or per-submit cost, only a single one-time setup
-  // cost paid in the background while the player is still on the title/
-  // day-intro screen, well before they can finish typing a word.
-  let dictionary = null;
-  // the same words as a list, each with a 26-bit note of which letters it
-  // uses. That makes "how many words can actually be typed right now, for
+  // ~275k words: American and British spellings, plus modern, café and
+  // everyday slang words the older lists miss. Stored squeezed (see
+  // tools/pack_words.py): the list is alphabetical, so each word only says
+  // how many letters it shares with the one before, then the rest of it.
+  // That's ~365KB to download, less than the old list of 172k words took.
+  // Unpacked once, in the background, while the player is still on the
+  // title/day-intro screen.
+  let wordList = null; // alphabetical, so looking a word up is a quick binary search
+  // for each of those words, a 26-bit note of which letters it uses. That makes "how many words can actually be typed right now, for
   // this order?" quick enough to ask before every single order.
-  let wordList = null;
   let wordMasks = null;
   function letterMask(letters) {
     let mask = 0;
-    for (const l of letters) mask |= 1 << (l.charCodeAt(0) - 97);
+    for (let i = 0; i < letters.length; i++) mask |= 1 << (letters.charCodeAt(i) - 97);
     return mask;
   }
-  fetch('assets/words.txt')
+  function unpackWords(packed) {
+    const words = [];
+    let prev = '';
+    let i = 0;
+    while (i < packed.length) {
+      const shared = packed.charCodeAt(i) - 64;
+      let end = i + 1;
+      while (end < packed.length && packed.charCodeAt(end) > 96) end++;
+      prev = prev.slice(0, shared) + packed.slice(i + 1, end);
+      words.push(prev);
+      i = end;
+    }
+    return words;
+  }
+  fetch('assets/words-packed.txt')
     .then(res => {
       // a non-OK response (404, 500, a captive-portal page, ...) still
       // resolves with a body - usually an HTML error page - and that
       // text would otherwise get parsed as if it were the word list,
       // silently rejecting every real word for the rest of the run.
       // Treat anything but a real 2xx the same as a network failure.
-      if (!res.ok) throw new Error('words.txt: ' + res.status);
+      if (!res.ok) throw new Error('words: ' + res.status);
       return res.text();
     })
     .then(text => {
-      wordList = text.split('\n').filter(Boolean);
-      wordMasks = Int32Array.from(wordList, letterMask);
-      dictionary = new Set(wordList);
+      // and some "OK" responses are still a login page, not our words
+      if (!/^@[a-z]{2,20}[@-T]/.test(text)) throw new Error('words: not a word list');
+      const words = unpackWords(text);
+      wordMasks = Int32Array.from(words, w => letterMask(w));
+      wordList = words;
     })
     .catch(() => {
       // offline/blocked fetch/bad response: fall back to not checking
-      // real-words at all (dictionary stays null) rather than soft-
+      // real-words at all (wordList stays null) rather than soft-
       // locking the game
     });
 
-  // true/false once the dictionary is ready; while it's still loading we
+  // true/false once the word list is ready; while it's still loading we
   // don't penalize the player for our own load time, so an unverified
   // word is allowed through rather than blocked or auto-failed
   function isRealWord(word) {
-    return dictionary ? dictionary.has(word) : true;
+    if (!wordList) return true;
+    let lo = 0, hi = wordList.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (wordList[mid] === word) return true;
+      if (wordList[mid] < word) lo = mid + 1; else hi = mid - 1;
+    }
+    return false;
   }
 
   // --- saved progress ---
@@ -3252,7 +3280,7 @@
   }
   function setStartLetterText(letter) {
     if (!letter) { clearTicketLine(startLetterLine); return; }
-    writeTicketLine(startLetterLine, [['STARTS WITH "'], [letter.toUpperCase(), 'letters'], ['"']]);
+    writeTicketLine(startLetterLine, [['STARTS', 'starts'], [' WITH "'], [letter.toUpperCase(), 'letters'], ['"']]);
   }
 
   // refreshes the top-left "longest word this week" badge from
@@ -3445,8 +3473,8 @@
   // has loaded
   function countAnswers(enough) {
     if (!wordMasks) return enough;
-    const need = letterMask(requiredLetters);
-    const avoid = letterMask([...missingLetters, ...forbiddenLetters]);
+    const need = letterMask(requiredLetters.join(''));
+    const avoid = letterMask([...missingLetters, ...forbiddenLetters].join(''));
     let n = 0;
     for (let i = 0; i < wordMasks.length && n < enough; i++) {
       if ((wordMasks[i] & need) !== need || wordMasks[i] & avoid) continue;
@@ -3490,7 +3518,7 @@
   // the most answerable one it found.
   function pickFairOrder() {
     const bonus = isBonusDay(dayNumber);
-    const enough = bonus ? 150 : 50;
+    const enough = bonus ? 400 : 160;
     let best = null;
     for (let i = 0; i < 40; i++) {
       if (bonus) rollBonusOrder(orderNum, Math.floor(i / 12)); else rollOrder();
@@ -3864,13 +3892,13 @@
 
   // a working key at random - as long as the keys left over can still make
   // a decent number of words. Losing both E and O early on, say, would
-  // leave about seven, and that's the end of anyone's game.
-  const MIN_WORDS_LEFT = 1000;
+  // leave barely any, and that's the end of anyone's game.
+  const MIN_WORDS_LEFT = 1600;
   function pickKeyToLose() {
     const working = alphabet.filter(l => !missingLetters.has(l));
     let safe;
     if (wordMasks) {
-      const broken = letterMask(missingLetters);
+      const broken = letterMask([...missingLetters].join(''));
       let total = 0;
       const using = new Array(26).fill(0); // words that would go with each letter
       for (let i = 0; i < wordMasks.length; i++) {
