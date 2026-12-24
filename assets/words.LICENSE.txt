@@ -1,9 +1,11 @@
-words-packed.txt combines three word lists with a short hand-picked set of
-modern, cafe and everyday slang words. Names, abbreviations, swear words and
-slurs are left out, and only words of 2-20 letters are kept (the game's own
-word-length range). See tools/pack_words.py for the file's format.
+words-packed.txt combines several word lists with a short hand-picked set of
+modern, cafe, slang and swear words. Names and abbreviations are mostly left
+out, and only words of 2-20 letters are kept (the game's own word-length
+range). Offensive words found in the source dictionaries are included: they
+only ever appear if a player types them. See tools/pack_words.py for the
+file's format.
 
-1. "re-enable", a profanity-filtered fork of the public-domain ENABLE1 list
+1. ENABLE1, a public-domain word list, by way of "re-enable"
    https://github.com/JakesMD/re-enable
 2. "word-list", from https://github.com/atebits/Words
    https://github.com/sindresorhus/word-list
