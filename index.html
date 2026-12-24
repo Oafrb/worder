@@ -580,6 +580,25 @@
   .key.missing .up { display: none; }
   .key.missing .broken { display: inline; }
   .keycap .broken { display: none; }
+  /* a key breaking off: it jolts, pops up off its base and tumbles away
+     off the bottom of the screen, a quarter turn at a time */
+  .key-drop { position: fixed; z-index: 61; pointer-events: none; animation: key-drop 1.1s steps(1, end) both; }
+  .key-drop .px { --s: var(--kp); }
+  @keyframes key-drop {
+    0%   { transform: translateX(calc(var(--u) * -2)); }
+    8%   { transform: translateX(calc(var(--u) * 2)); }
+    16%  { transform: translateX(calc(var(--u) * -2)); }
+    24%  { transform: translate(0, calc(var(--u) * -8)); }
+    32%  { transform: translate(calc(var(--u) * 2), calc(var(--u) * -15)); }
+    40%  { transform: translate(calc(var(--u) * 4), calc(var(--u) * -18)) rotate(90deg); }
+    48%  { transform: translate(calc(var(--u) * 6), calc(var(--u) * -15)) rotate(90deg); }
+    56%  { transform: translate(calc(var(--u) * 8), calc(var(--u) * -5)) rotate(180deg); }
+    64%  { transform: translate(calc(var(--u) * 10), calc(var(--u) * 12)) rotate(180deg); }
+    72%  { transform: translate(calc(var(--u) * 12), calc(var(--u) * 36)) rotate(270deg); }
+    80%  { transform: translate(calc(var(--u) * 13), calc(var(--u) * 66)) rotate(270deg); }
+    88%  { transform: translate(calc(var(--u) * 14), calc(var(--u) * 102)) rotate(360deg); }
+    100% { transform: translate(calc(var(--u) * 15), calc(var(--u) * 150)) rotate(360deg); opacity: 0; }
+  }
   .key.rattle .key-label { animation: shake 0.28s steps(1, end); }
 
   /* ---- chunky keycap buttons, everywhere there's something to press ---- */
@@ -734,6 +753,16 @@
   }
   .week-label { font-size: var(--fm); }
   .scene-day { font-size: var(--fx); line-height: 1.2; }
+  /* day 5's card spells out what's different about it */
+  .bonus-note { display: none; flex-direction: column; align-items: center; gap: calc(var(--u) * 5); font-size: var(--fm); line-height: 1; }
+  .bonus-note.visible { display: flex; }
+  .bonus-flag {
+    background: var(--fg);
+    color: var(--bg);
+    font-size: var(--fl);
+    padding: calc(var(--u) * 3) calc(var(--u) * 4) calc(var(--u) * 2) calc(var(--u) * 5);
+    animation: rush-badge-blink 0.9s steps(1) infinite;
+  }
   .title-group { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 4); }
   .summary-overlay .scene-day { font-size: var(--fl); }
   .restart-confirm-sub { font-size: var(--fm); line-height: 1.6; }
@@ -812,6 +841,8 @@
   }
   /* the badges are secondary: smaller and dimmer than the word */
   .row-tags { font-size: var(--fs); opacity: 0.7; }
+  .lost-keys { flex: none; display: flex; gap: var(--u); }
+  .lost-keys .shop-key { background: var(--miss); color: #fff; }
   .coin-line { flex: none; display: inline-flex; align-items: center; gap: 6px; }
   .summary-totals {
     border-top: var(--u) solid var(--fg);
@@ -940,24 +971,43 @@
     20%, 60%, 100% { transform: none; }
   }
 
-  /* the "you got this key!" moment right after a purchase */
+  /* the "you got this key!" moment right after a purchase: the whole shop
+     fades away to black and there is nothing on screen but the key */
   .shop-reveal {
     position: absolute;
     inset: 0;
+    z-index: 2; /* over the awning too */
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: calc(var(--u) * 12);
+    background: #000;
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
+    cursor: pointer;
+    transition: opacity 0.35s steps(5, end), visibility 0s linear 0.35s;
   }
-  .shop-reveal.visible { opacity: 1; visibility: visible; }
-  .shop-reveal-card {
-    border: calc(var(--u) * 6) solid transparent;
-    border-image: url('assets/ui/panel.png') 72 fill stretch;
-    padding: calc(var(--u) * 6) calc(var(--u) * 8);
+  .shop-reveal.visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity 0.35s steps(5, end), visibility 0s;
   }
-  .shop-reveal-card .keycap { --s: calc(var(--u) * 3); }
+  /* slow dotted sunbeams turning behind it (drawn in showShopReveal) */
+  .reveal-rays { position: absolute; top: 0; left: 0; image-rendering: pixelated; }
+  .reveal-title {
+    position: relative;
+    font-size: var(--fx);
+    line-height: 1;
+    /* a solid black plate, so the beams don't run through the letters */
+    background: #000;
+    padding: calc(var(--u) * 4) calc(var(--u) * 5) calc(var(--u) * 2) calc(var(--u) * 6);
+  }
+  .shop-reveal.visible .reveal-title { animation: pop-in 0.3s steps(1, end) 0.55s both; }
+  .shop-reveal-card { position: relative; }
+  .shop-reveal-card .keycap { --s: calc(var(--u) * 6); animation: mug-bob 1.2s steps(1, end) 0.7s infinite; }
   .shop-reveal.visible .shop-reveal-card { animation: reveal-in 0.6s steps(1, end) both; }
   @keyframes reveal-in {
     0%   { transform: translateY(calc(var(--u) * 24)); }
@@ -973,6 +1023,10 @@
   .week-days { display: flex; gap: calc(var(--u) * 3); }
   .week-day-icon .px { --s: var(--ws, var(--u)); }
   .week-day-icon.tick { animation: hop 0.4s steps(1, end) 2; }
+  /* day 5 wears a star: it's the bonus day */
+  .week-day-icon { position: relative; }
+  .week-day-star { position: absolute; left: 50%; bottom: calc(100% + var(--u) * 3); transform: translateX(-50%); }
+  .week-day-star .px { --s: var(--u); animation: hop 1.2s steps(1, end) infinite; }
   .week-day-icon.flicker { animation: week-next 0.5s steps(1, end) 2; }
   @keyframes week-next { 50% { opacity: 0.25; } }
 
@@ -1100,6 +1154,7 @@
     .keyboard { grid-area: keys; padding: 0 0 max(2px, env(safe-area-inset-bottom)); }
     .day-panel { gap: calc(var(--u) * 4); padding-top: calc(var(--u) * 2); padding-bottom: calc(var(--u) * 2); }
     .summary-overlay .mascot, .summary-overlay .week-label { display: none; }
+    .bonus-card .mascot { display: none; }
     .summary-overlay .scene-day { margin-top: calc(var(--u) * 3); }
     /* the stall turns side-on too: shopkeeper and keys on the left, the
        two things for sale on the right */
@@ -1447,10 +1502,15 @@
 <!-- day-start title card: black, fades in "DAY n", waits for GO -->
 <div class="scene-overlay" id="sceneOverlay">
   <div class="day-panel">
-    <div class="mascot" data-mood="happy"></div>
+    <div class="mascot" id="sceneMascot" data-mood="happy"></div>
     <div class="title-group">
       <div class="week-label" id="sceneWeekLabel">WEEK 1</div>
       <div class="scene-day" id="sceneDayText">DAY 1</div>
+    </div>
+    <div class="bonus-note" id="sceneBonus">
+      <div class="bonus-flag">BONUS DAY!</div>
+      <div>4 RUSH ORDERS</div>
+      <div>FAIL ONE, LOSE A KEY</div>
     </div>
     <button type="button" class="btn" id="sceneGoBtn">GO</button>
   </div>
@@ -1508,7 +1568,9 @@
   <!-- pops up over the shop right after a purchase, showing the key that
        was just fixed (see showShopReveal()) -->
   <div class="shop-reveal" id="shopReveal" aria-hidden="true">
+    <canvas class="reveal-rays" id="revealRays"></canvas>
     <div class="shop-reveal-card" id="shopRevealCard"></div>
+    <div class="reveal-title">NEW KEY!</div>
   </div>
 </div>
 
@@ -2213,6 +2275,25 @@
       note({ n: 91, t: 0.36, d: 0.4, v: 0.055, hold: 0.12 });
       note({ wave: 'triangle', n: 84, t: 0.36, d: 0.4, v: 0.075, hold: 0.12 });
     },
+    // the big moment: that, then a shimmer up into the rafters
+    newKey() {
+      SOUNDS.fixed();
+      [91, 96, 100, 103, 108].forEach((n, i) => bell(n, 0.62 + i * 0.09, 0.034, 0.7));
+    },
+    // a key snapping off and falling away: crack, slide whistle, clonk
+    keyLost() {
+      hiss({ d: 0.03, v: 0.13, high: 1600 });
+      hiss({ t: 0.07, d: 0.04, v: 0.12, band: 2400, q: 2 });
+      note({ wave: 'triangle', f: 1250, toF: 190, t: 0.3, d: 0.62, v: 0.1, hold: 0.4, wob: [9, 0.03] });
+      note({ wave: 'triangle', f: 170, toF: 55, t: 0.98, d: 0.16, v: 0.19 });
+      hiss({ t: 0.98, d: 0.06, v: 0.12, low: 900 });
+      note({ wave: 'triangle', f: 210, toF: 80, t: 1.12, d: 0.08, v: 0.12 });
+    },
+    // the bonus day coming up
+    bonusDay() {
+      tune([67, 72, 76, 79, 76, 79, 84], 0.085, { each: { v: 0.105 } });
+      bell(96, 0.6, 0.05, 0.7);
+    },
     // can't afford that
     nope() {
       note({ n: 57, d: 0.09, v: 0.08, low: 1600 });
@@ -2243,6 +2324,16 @@
   // cost paid in the background while the player is still on the title/
   // day-intro screen, well before they can finish typing a word.
   let dictionary = null;
+  // the same words as a list, each with a 26-bit note of which letters it
+  // uses. That makes "how many words can actually be typed right now, for
+  // this order?" quick enough to ask before every single order.
+  let wordList = null;
+  let wordMasks = null;
+  function letterMask(letters) {
+    let mask = 0;
+    for (const l of letters) mask |= 1 << (l.charCodeAt(0) - 97);
+    return mask;
+  }
   fetch('assets/words.txt')
     .then(res => {
       // a non-OK response (404, 500, a captive-portal page, ...) still
@@ -2254,7 +2345,9 @@
       return res.text();
     })
     .then(text => {
-      dictionary = new Set(text.split('\n'));
+      wordList = text.split('\n').filter(Boolean);
+      wordMasks = Int32Array.from(wordList, letterMask);
+      dictionary = new Set(wordList);
     })
     .catch(() => {
       // offline/blocked fetch/bad response: fall back to not checking
@@ -2270,7 +2363,7 @@
   }
 
   // --- saved progress ---
-  // the day, coins, fixed keys, this week's best word, and - once a day is
+  // the day, coins, broken keys, this week's best word, and - once a day is
   // over - that day's results. Only ever written at three moments: a day
   // ending, a key being bought, and moving on to the next day. Nothing is
   // written DURING a day, which is what makes closing the game half way
@@ -2299,11 +2392,20 @@
       // nudge their own clocks, so being a little ahead is not
       if (d < 1 || c < 0 || t > Date.now() + 24 * 60 * 60 * 1000) return null;
       if (Date.now() - t > SAVE_MAX_AGE_MS) return null; // too old - start fresh rather than resurrect it
-      // added later than the rest: a save from before it existed simply
-      // has no fixed keys, and anything that isn't a key that starts out
-      // broken is ignored
-      const fixedKeys = Array.isArray(data.fixedKeys)
-        ? data.fixedKeys.filter(l => MISSING_LETTERS_START.includes(l)) : [];
+      // which keys are broken. Older saves listed the ones that had been
+      // fixed instead (and the oldest have neither: nothing fixed yet)
+      const isLetter = (l) => typeof l === 'string' && /^[a-z]$/.test(l);
+      let brokenKeys = Array.isArray(data.brokenKeys)
+        ? [...new Set(data.brokenKeys.filter(isLetter))]
+        : MISSING_LETTERS_START.filter(l => !(Array.isArray(data.fixedKeys) && data.fixedKeys.includes(l)));
+      if (brokenKeys.length > 20) brokenKeys = MISSING_LETTERS_START.slice(); // not a keyboard anyone could play on
+      // how many of each have been bought, which is what sets the price
+      const bought = {};
+      SHOP_CATEGORIES.forEach(({ key, letters }) => {
+        const n = data.bought && data.bought[key];
+        bought[key] = Number.isInteger(n) && n >= 0 ? n
+          : MISSING_LETTERS_START.filter(l => letters.has(l) && !brokenKeys.includes(l)).length;
+      });
       const isWord = (w) => typeof w === 'string' && /^[a-z]{1,20}$/.test(w);
       const bestWord = isWord(data.bestWord) ? data.bestWord : "";
       // only there if the day was finished but not yet moved on from
@@ -2313,13 +2415,14 @@
         && r.words.every(o => o && isWord(o.word) && amount(o.coins))
         ? {
           failed: Math.floor(r.failed),
+          lost: Array.isArray(r.lost) ? r.lost.filter(isLetter).slice(0, BONUS_CUSTOMERS) : [],
           words: r.words.map(o => ({
             word: o.word, coins: Math.floor(o.coins), rush: !!o.rush,
             constraintBonus: amount(o.constraintBonus) ? Math.floor(o.constraintBonus) : 0,
             bonus: o.bonus ? LONG_WORD_BONUS : 0, beeBonus: o.beeBonus ? SUPER_BEE_BONUS : 0,
           })),
         } : null;
-      return { dayNumber: Math.floor(d), walletCoins: Math.floor(c), fixedKeys, bestWord, results };
+      return { dayNumber: Math.floor(d), walletCoins: Math.floor(c), brokenKeys, bought, bestWord, results };
     } catch (e) {
       // corrupted JSON, storage disabled (private browsing in some
       // browsers), quota exceeded, etc. - fail safe, start fresh
@@ -2330,8 +2433,8 @@
   function saveProgress() {
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({
-        v: 1, dayNumber, walletCoins, fixedKeys: fixedKeys(), bestWord: weekLongestWord,
-        results: dayIsDone ? { words: servedWordsThisDay, failed: failedOrdersThisDay } : null,
+        v: 1, dayNumber, walletCoins, brokenKeys: [...missingLetters], bought: keysBought, bestWord: weekLongestWord,
+        results: dayIsDone ? { words: servedWordsThisDay, failed: failedOrdersThisDay, lost: keysLostThisDay } : null,
         savedAt: Date.now()
       }));
     } catch (e) {
@@ -2472,6 +2575,7 @@
   const allergyLine = document.getElementById('allergyLine');
   const minLengthLine = document.getElementById('minLengthLine');
   const startLetterLine = document.getElementById('startLetterLine');
+  const rushBadgeEl = document.getElementById('rushBadge');
   const weekRecordEl = document.getElementById('weekRecord');
   const weekRecordWordEl = document.getElementById('weekRecordWord');
   const weekRecordLenEl = document.getElementById('weekRecordLen');
@@ -2487,6 +2591,8 @@
   const introDecorEl = document.getElementById('introDecor');
   const sceneOverlayEl = document.getElementById('sceneOverlay');
   const sceneDayTextEl = document.getElementById('sceneDayText');
+  const sceneBonusEl = document.getElementById('sceneBonus');
+  const sceneMascotEl = document.getElementById('sceneMascot');
   const sceneWeekLabelEl = document.getElementById('sceneWeekLabel');
   const summaryOverlayEl = document.getElementById('summaryOverlay');
   const summaryTitleEl = document.getElementById('summaryTitle');
@@ -2525,8 +2631,13 @@
       dayInWeek: ((n - 1) % WEEK_LENGTH) + 1,
     };
   }
-  // day 5 of every week (5, 10, 15, ...) is that week's hard day
-  function isHardDay(n) {
+  // day 5 of every week (5, 10, 15, ...) is the bonus day: exactly four
+  // customers instead of a clock, every one of them a rush order asking
+  // for a harder word, and every one you fail breaks a key off the board
+  const BONUS_CUSTOMERS = 4;
+  const RUSH_MS = 10000;
+  const BONUS_RUSH_MS = 15000; // there's more to read and a longer word to find
+  function isBonusDay(n) {
     return weekInfo(n).dayInWeek === WEEK_LENGTH;
   }
 
@@ -2556,51 +2667,105 @@
   // from the keyboard - not randomized, so everyone sees the same
   // starting layout
   const MISSING_LETTERS_START = ["a", "d", "u", "v", "x", "z", "i", "q", "c", "s", "h"];
-  // puts the keyboard in its starting state, minus any keys already fixed:
-  // none for a new game, the saved ones for a returning player
-  function setUpKeys(alreadyFixed = []) {
-    MISSING_LETTERS_START.forEach(letter => {
-      const broken = !alreadyFixed.includes(letter);
-      if (broken) missingLetters.add(letter); else missingLetters.delete(letter);
-      const keyEl = keyElsByLetter[letter];
-      if (keyEl) keyEl.classList.toggle('missing', broken);
+  // sets which keys are broken: the starting set for a new game, the saved
+  // set for a returning player
+  function setUpKeys(broken = MISSING_LETTERS_START) {
+    Object.keys(keyElsByLetter).forEach(letter => {
+      const isBroken = broken.includes(letter);
+      if (isBroken) missingLetters.add(letter); else missingLetters.delete(letter);
+      keyElsByLetter[letter].classList.toggle('missing', isBroken);
     });
-  }
-  function fixedKeys() {
-    return MISSING_LETTERS_START.filter(l => !missingLetters.has(l));
   }
   setUpKeys();
 
   const VOWELS = new Set(["a", "e", "i", "o", "u"]);
   const CONSONANTS = new Set("bcdfghjklmnpqrstvwxyz".split(""));
 
+  // what the 1st, 2nd, 3rd... key of each kind costs. Each kind climbs its
+  // own ladder: buying a vowel only makes the next VOWEL dearer. Once at
+  // the top rung the price stays there, so a key lost on a bonus day is
+  // always painful to replace but never impossible.
   const SHOP_CATEGORIES = [
-    { key: "vowel", label: "VOWEL", basePrice: 20, letters: VOWELS },
-    { key: "consonant", label: "CONSONANT", basePrice: 10, letters: CONSONANTS },
+    { key: "vowel", label: "VOWEL", prices: [200, 500, 1200, 3000, 5000], letters: VOWELS },
+    { key: "consonant", label: "CONSONANT", prices: [100, 250, 600, 1500, 3500, 5000], letters: CONSONANTS },
   ];
-  // each category's own price doubles with every purchase FROM THAT
-  // category - buying a vowel doubles only the next vowel's price,
-  // the consonant price is untouched until a consonant is bought.
-  // Counted from the keys themselves rather than kept as a separate
-  // tally, so the price is always right for a restored save too.
+  // counts purchases, not working keys - so losing a key never brings the
+  // price back down
+  const keysBought = { vowel: 0, consonant: 0 };
   function shopPrice(cat) {
-    const bought = fixedKeys().filter(l => cat.letters.has(l)).length;
-    return cat.basePrice * Math.pow(2, bought);
+    return cat.prices[Math.min(keysBought[cat.key], cat.prices.length - 1)];
   }
 
-  // the "you got it!" popup shown right after a purchase - the actual
-  // restored key, dropping in over the shop for a moment
-  let shopRevealTimeout = null;
-  function showShopReveal(letter) {
-    clearTimeout(shopRevealTimeout);
+  // the big reveal right after a purchase: everything else fades to black
+  // and the key drops in, huge, with sunbeams turning behind it. Goes away
+  // by itself, or sooner with a tap; onDone runs once it has.
+  const revealRaysEl = document.getElementById('revealRays');
+  let revealTimers = [];
+  let revealRaysTimer = null;
+  function showShopReveal(letter, onDone) {
     shopRevealCardEl.textContent = '';
     shopRevealCardEl.append(keycap(letter));
-    // restart the drop even if a reveal is already mid-flight
-    shopRevealEl.classList.remove('visible');
-    void shopRevealEl.offsetWidth;
     shopRevealEl.classList.add('visible');
-    fx.burst(shopRevealCardEl, ['star', 'spark', 'heart'], 14, { spread: 4.5, lift: 5 });
-    shopRevealTimeout = setTimeout(() => shopRevealEl.classList.remove('visible'), 1200);
+    startRevealRays();
+    // the key lands, then throws off sparkles twice
+    const pop = (n) => fx.burst(shopRevealCardEl, ['star', 'spark', 'heart'], n, { spread: 5, lift: 5.5, life: 24 });
+    let closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      revealTimers.forEach(clearTimeout);
+      shopRevealEl.removeEventListener('click', close);
+      shopRevealEl.classList.remove('visible');
+      setTimeout(() => clearInterval(revealRaysTimer), 350); // once it's faded out
+      onDone();
+    };
+    revealTimers = [
+      setTimeout(() => pop(16), 120),
+      setTimeout(() => pop(12), 900),
+      // a tap only counts once there's been a moment to see it. "click",
+      // not "pointerdown", so the same tap can't fall through to the shop
+      setTimeout(() => shopRevealEl.addEventListener('click', close), 600),
+      setTimeout(close, 2900),
+    ];
+  }
+  // sunbeams as scattered dots, thinning out towards the edges - drawn one
+  // canvas pixel per art pixel, and turned a small step at a time
+  function startRevealRays() {
+    clearInterval(revealRaysTimer);
+    const W = Math.ceil(window.innerWidth / U), H = Math.ceil(window.innerHeight / U);
+    revealRaysEl.width = W;
+    revealRaysEl.height = H;
+    revealRaysEl.style.width = W * U + 'px';
+    revealRaysEl.style.height = H * U + 'px';
+    const g = revealRaysEl.getContext('2d');
+    const img = g.createImageData(W, H);
+    const ink = new Uint32Array(img.data.buffer);
+    // centred on where the key comes to rest
+    const cx = W / 2, cy = (shopRevealCardEl.offsetTop + shopRevealCardEl.offsetHeight / 2) / U;
+    const hole = shopRevealCardEl.offsetHeight / U / 2 + 12; // a dark halo, so nothing crowds the key
+    const reach = Math.hypot(W, H) / 2;
+    const BEAMS = 12, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    // worked out once: which dots could ever be lit, and at what angle
+    const dots = [];
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const r = Math.hypot(x - cx, y - cy);
+        if (r < hole) continue;
+        const thin = 0.5 * (1 - (r - hole) / reach);
+        if (thin * 16 > BAYER[(y % 4) * 4 + (x % 4)]) dots.push(y * W + x, Math.atan2(y - cy, x - cx) / (Math.PI * 2) + 1);
+      }
+    }
+    let turn = 0;
+    const draw = () => {
+      ink.fill(0);
+      for (let i = 0; i < dots.length; i += 2) {
+        if (((dots[i + 1] + turn) * BEAMS) % 1 < 0.5) ink[dots[i]] = 0xffffffff;
+      }
+      g.putImageData(img, 0, 0);
+      turn += 0.004;
+    };
+    draw();
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) revealRaysTimer = setInterval(draw, 110);
   }
 
   // what the shop's mug has to say for itself
@@ -2671,6 +2836,7 @@
         shopBusy = true;
         stopShopFlick();
         walletCoins -= livePrice;
+        keysBought[cat.key]++;
         const letter = broken[Math.floor(Math.random() * broken.length)];
         missingLetters.delete(letter);
         const keyEl = keyElsByLetter[letter];
@@ -2687,13 +2853,14 @@
           const last = i === stops.length - 1;
           show(last ? letter : broken[(broken.indexOf(letter) + i + 1) % broken.length]);
           if (!last) { sfx('shuffle', i); return; }
-          sfx('fixed');
+          sfx('newKey');
           hapticTap([12, 40, 24]);
-          showShopReveal(letter);
-          const done = missingLetters.size === 0;
-          renderShop(letter);
-          shopSay(done ? 'EVERY KEY IS FIXED!' : `YOU FIXED THE "${letter}" KEY!`, 'joy', 'jump');
-          shopBusy = false;
+          showShopReveal(letter, () => {
+            const done = missingLetters.size === 0;
+            renderShop(letter);
+            shopSay(done ? 'EVERY KEY IS FIXED!' : `YOU FIXED THE "${letter}" KEY!`, 'joy', 'jump');
+            shopBusy = false;
+          });
         }, 200 + ms));
       });
 
@@ -2755,6 +2922,7 @@
   let dayEndPending = false;
   let servedWordsThisDay = [];
   let failedOrdersThisDay = 0;
+  let keysLostThisDay = []; // letters broken by failed bonus-day orders
   // true from the moment a day is over and paid out until the next one is
   // moved on to - i.e. all through its recap and the shop
   let dayIsDone = false;
@@ -3131,13 +3299,6 @@
   // picked equally among them
   const MODIFIER_WEIGHTS = { extraLetters: 3, allergy: 3, doubleLetter: 1, minLength: 3, startLetter: 3 };
   function pickModifierCount(day) {
-    // day 5 of every week is that week's hard day: a bare order (just
-    // the one baseline required letter and nothing else) never comes
-    // up, so every order that day carries at least one extra ask on
-    // top of it
-    if (isHardDay(day)) {
-      return Math.random() < 0.55 ? 1 : 2;
-    }
     let p0, p1;
     if (day <= 1)       { p0 = 0.55; p1 = 0.40; }
     else if (day === 2) { p0 = 0.40; p1 = 0.45; }
@@ -3152,15 +3313,6 @@
     const count = pickModifierCount(day);
     const pool = MODIFIER_KINDS.slice();
     const active = new Set();
-    // the hard day's extra ask is always an allergy at minimum - "a
-    // letter and an allergy" when that's the only extra ask, or "an
-    // allergy and a minimum length"/doubled letter/second letter when
-    // a second slot is also rolled - never a hard day with no allergy
-    // clause at all
-    if (isHardDay(day)) {
-      active.add("allergy");
-      pool.splice(pool.indexOf("allergy"), 1);
-    }
     while (active.size < count && pool.length) {
       // weighted pick without replacement, so a lightly-weighted kind
       // (doubleLetter) comes up less often than the rest, instead of
@@ -3288,6 +3440,69 @@
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
+  // how many real words answer the current order using only the keys that
+  // work. Stops counting at `enough`; assumes the best until the word list
+  // has loaded
+  function countAnswers(enough) {
+    if (!wordMasks) return enough;
+    const need = letterMask(requiredLetters);
+    const avoid = letterMask([...missingLetters, ...forbiddenLetters]);
+    let n = 0;
+    for (let i = 0; i < wordMasks.length && n < enough; i++) {
+      if ((wordMasks[i] & need) !== need || wordMasks[i] & avoid) continue;
+      const w = wordList[i];
+      if (minWordLength && w.length < minWordLength) continue;
+      if (startLetter && w[0] !== startLetter) continue;
+      if (doubleLetter && countOccurrences(w, doubleLetter) < 2) continue;
+      n++;
+    }
+    return n;
+  }
+
+  function rollOrder() {
+    const activeModifiers = pickActiveModifiers(dayNumber);
+    requiredLetters = pickRequiredLetters(activeModifiers, dayNumber);
+    doubleLetter = pickDoubleLetter(activeModifiers, requiredLetters);
+    forbiddenLetters = pickForbiddenLetters(activeModifiers, requiredLetters, dayNumber);
+    minWordLength = pickMinLength(activeModifiers, requiredLetters, doubleLetter);
+    startLetter = pickStartLetter(activeModifiers, forbiddenLetters);
+  }
+
+  // a bonus-day order: always a letter, an allergy to a letter you really
+  // could have used, and a proper long word. It gets harder from the first
+  // customer to the fourth, and again as the weeks go by - a second wanted
+  // letter reaches the last customer in week 2, the last two in week 3...
+  function rollBonusOrder(customer, easing) {
+    const { weekNum } = weekInfo(dayNumber);
+    const pool = "aeioustrnlmdcpgbhfy".split("").filter(l => !missingLetters.has(l));
+    const weight = l => Math.pow(0.45, letterUsedCountToday[l] || 0);
+    const wanted = customer > BONUS_CUSTOMERS + 1 - weekNum && !easing ? 2 : 1;
+    requiredLetters = weightedPickWithoutReplacement(pool, weight, wanted);
+    forbiddenLetters = weightedPickWithoutReplacement(pool.filter(l => !requiredLetters.includes(l)), () => 1, 1);
+    minWordLength = Math.max(3, 5 + (customer > 2 ? 1 : 0) + (weekNum > 1 ? 1 : 0) - easing);
+    doubleLetter = null;
+    startLetter = null;
+  }
+
+  // rolls until it gets an order with plenty of answers on the keys that
+  // are left, so nobody is ever asked for (or loses a key over) a word that
+  // barely exists. If a badly broken keyboard can't offer that, it takes
+  // the most answerable one it found.
+  function pickFairOrder() {
+    const bonus = isBonusDay(dayNumber);
+    const enough = bonus ? 150 : 50;
+    let best = null;
+    for (let i = 0; i < 40; i++) {
+      if (bonus) rollBonusOrder(orderNum, Math.floor(i / 12)); else rollOrder();
+      const answers = countAnswers(enough);
+      if (!best || answers > best.answers) {
+        best = { answers, requiredLetters, forbiddenLetters, minWordLength, doubleLetter, startLetter };
+      }
+      if (answers >= enough) break;
+    }
+    ({ requiredLetters, forbiddenLetters, minWordLength, doubleLetter, startLetter } = best);
+  }
+
   function newOrder() {
     // a stray setTimeout from a success/fail can still land after the
     // day has already ended (summary/next day's intro) - ignore it
@@ -3297,20 +3512,18 @@
 
     // the day's one rush order (if that order number is ever reached
     // before the day runs out) - half the time, 3x whatever coins the
-    // order's own constraints would already be worth
-    isRushOrder = !rushUsedToday && orderNum === rushOrderNumber;
+    // order's own constraints would already be worth. On a bonus day
+    // they all are
+    const bonusDay = isBonusDay(dayNumber);
+    isRushOrder = bonusDay || (!rushUsedToday && orderNum === rushOrderNumber);
     if (isRushOrder) rushUsedToday = true;
     orderTicketEl.classList.toggle('rush', isRushOrder);
+    rushBadgeEl.textContent = bonusDay ? `RUSH ${orderNum} OF ${BONUS_CUSTOMERS}` : 'RUSH ORDER!';
 
-    const activeModifiers = pickActiveModifiers(dayNumber);
-    requiredLetters = pickRequiredLetters(activeModifiers, dayNumber);
+    pickFairOrder();
     requiredLetters.forEach(l => {
       letterUsedCountToday[l] = (letterUsedCountToday[l] || 0) + 1;
     });
-    doubleLetter = pickDoubleLetter(activeModifiers, requiredLetters);
-    forbiddenLetters = pickForbiddenLetters(activeModifiers, requiredLetters, dayNumber);
-    minWordLength = pickMinLength(activeModifiers, requiredLetters, doubleLetter);
-    startLetter = pickStartLetter(activeModifiers, forbiddenLetters);
 
     currentCustomer = pickCustomer();
     startTalking(currentCustomer);
@@ -3336,7 +3549,7 @@
     clearInterval(timerInterval);
     timerBar.classList.toggle('timer-hidden', !isRushOrder);
     if (isRushOrder) {
-      maxTime = Math.round(20000 / 2); // half the usual time, not a third - a third felt too brutal
+      maxTime = bonusDay ? BONUS_RUSH_MS : RUSH_MS;
       timeLeft = maxTime;
       resetTimerSquares();
       timerInterval = setInterval(tick, 100);
@@ -3596,7 +3809,7 @@
     // Left a bit longer than the old 1.5s so the bigger/longer-lived
     // bursts above have room to fully play out first - and longer
     // still for a super bee swarm, which roams the screen for a while
-    pausableSetTimeout(dayEndPending ? endDay : newOrder, superBee ? 2800 : 1900);
+    pausableSetTimeout(afterThisOrder(), superBee ? 2800 : 1900);
   }
 
   // the word grows, a wave runs through it, then the letters tumble off
@@ -3630,8 +3843,69 @@
     replay(orderTicketEl, 'cross', 400);
     fx.float(customerSprite, 'anger', 1, { life: 26, side: 1 });
     fx.burst(customerSprite, ['puff'], 6, { spread: 2, lift: 1.6, gravity: 0.04, life: 12 });
+    const lost = isBonusDay(dayNumber) ? pickKeyToLose() : null;
+    if (lost) {
+      // gone for real straight away; shown a beat later, once the
+      // customer's had their say
+      missingLetters.add(lost);
+      keysLostThisDay.push(lost);
+      pausableSetTimeout(() => dropKey(lost), 1100);
+    }
     // same end-of-day check as successOrder() above
-    pausableSetTimeout(dayEndPending ? endDay : newOrder, 2000);
+    pausableSetTimeout(afterThisOrder(), lost ? 3400 : 2000);
+  }
+
+  // another customer, or closing time: when the day's clock has run out,
+  // or on a bonus day once all four have been
+  function afterThisOrder() {
+    const lastBonusCustomer = isBonusDay(dayNumber) && orderNum >= BONUS_CUSTOMERS;
+    return dayEndPending || lastBonusCustomer ? endDay : newOrder;
+  }
+
+  // a working key at random - as long as the keys left over can still make
+  // a decent number of words. Losing both E and O early on, say, would
+  // leave about seven, and that's the end of anyone's game.
+  const MIN_WORDS_LEFT = 1000;
+  function pickKeyToLose() {
+    const working = alphabet.filter(l => !missingLetters.has(l));
+    let safe;
+    if (wordMasks) {
+      const broken = letterMask(missingLetters);
+      let total = 0;
+      const using = new Array(26).fill(0); // words that would go with each letter
+      for (let i = 0; i < wordMasks.length; i++) {
+        const mask = wordMasks[i];
+        if (mask & broken) continue;
+        total++;
+        for (let b = 0; b < 26; b++) if (mask >> b & 1) using[b]++;
+      }
+      safe = working.filter(l => total - using[l.charCodeAt(0) - 97] >= MIN_WORDS_LEFT);
+    } else {
+      const vowels = working.filter(l => VOWELS.has(l)).length;
+      safe = working.length > 14 ? working.filter(l => !VOWELS.has(l) || vowels > 2) : [];
+    }
+    return safe.length ? safe[Math.floor(Math.random() * safe.length)] : null;
+  }
+
+  // the key breaks off the keyboard and falls away
+  function dropKey(letter) {
+    const keyEl = keyElsByLetter[letter];
+    const from = keyEl.querySelector('.keycap').getBoundingClientRect();
+    const falling = document.createElement('div');
+    falling.className = 'key-drop';
+    falling.style.left = from.left + 'px';
+    falling.style.top = from.top + 'px';
+    falling.append(keycap(letter));
+    document.body.append(falling);
+    setTimeout(() => falling.remove(), 1150);
+    keyEl.classList.add('missing');
+    fx.burst(keyEl, ['puff', 'spark'], 8, { spread: 2.4, lift: 2 });
+    sfx('keyLost');
+    hapticTap([30, 30, 30, 30, 60]);
+    feedback.textContent = `YOU LOST THE "${letter}" KEY!`;
+    feedback.classList.remove('fail-pop');
+    void feedback.offsetWidth; // so the box pops in afresh
+    feedback.classList.add('fail-pop');
   }
 
   // no second chance: the word splits down the middle and falls apart
@@ -3785,6 +4059,10 @@
     const { weekNum, dayInWeek } = weekInfo(n);
     sceneWeekLabelEl.textContent = "WEEK " + weekNum;
     sceneDayTextEl.textContent = "DAY " + dayInWeek;
+    const bonusDay = isBonusDay(n);
+    sceneBonusEl.classList.toggle('visible', bonusDay);
+    sceneOverlayEl.classList.toggle('bonus-card', bonusDay);
+    setMood(sceneMascotEl, bonusDay ? 'shock' : 'happy');
     // a new week starting (day 1 of it) wipes last week's longest-word
     // record clean, before the player can type anything that could
     // start a new one
@@ -3823,6 +4101,7 @@
     dayIsDone = false;
     servedWordsThisDay = [];
     failedOrdersThisDay = 0;
+    keysLostThisDay = [];
     orderNum = 0;
     letterUsedCountToday = {}; // fresh letter-repeat weighting each new day
     usedCustomersToday.clear(); // fresh set of faces allowed each new day
@@ -3838,10 +4117,15 @@
     // the CSS for why it stays hidden through every scene before this
     if (bgVideo) bgVideo.classList.add('visible');
 
-    clearInterval(dayTimerInterval);
-    dayTimerInterval = setInterval(dayTick, 250);
+    startDayClock();
 
     newOrder();
+  }
+
+  // a bonus day has no clock of its own: it lasts four customers
+  function startDayClock() {
+    clearInterval(dayTimerInterval);
+    if (!isBonusDay(dayNumber)) dayTimerInterval = setInterval(dayTick, 250);
   }
 
   // named (rather than inline in beginDay) so resuming from pause can
@@ -3910,7 +4194,7 @@
   // into the wallet. Purely for show - the real numbers are already
   // settled and saved before this starts - and it returns a function that
   // jumps straight to the end, for a player who doesn't want to wait.
-  function playRecap({ rows, failed, net, times, total, walletBefore, wallet }) {
+  function playRecap({ rows, duds, net, times, total, walletBefore, wallet }) {
     const timers = [];
     const at = (ms, fn) => timers.push(setTimeout(fn, ms));
     const showToday = (v) => {
@@ -3932,7 +4216,7 @@
 
     let t = 450;
     for (let i = 0; i < rows; i++) {
-      const isFail = failed && i === rows - 1;
+      const isFail = i >= rows - duds; // the bad news always comes last
       at(t + i * gap, () => {
         if (isFail) sfx('dud'); else sfx('coin', i);
         // a long list prints upwards like a receipt, newest row in view
@@ -4030,6 +4314,24 @@
       const label = failedOrdersThisDay + " FAILED ORDER" + (failedOrdersThisDay > 1 ? "S" : "");
       summaryListEl.append(coinLine(label, "-" + penalty));
     }
+    if (keysLostThisDay.length) {
+      const row = document.createElement('div');
+      row.className = 'summary-row';
+      row.style.setProperty('--i', rowCount++);
+      const labelEl = document.createElement('span');
+      labelEl.className = 'row-label';
+      labelEl.textContent = keysLostThisDay.length > 1 ? "KEYS LOST" : "KEY LOST";
+      const lostEl = document.createElement('span');
+      lostEl.className = 'lost-keys';
+      keysLostThisDay.forEach(l => {
+        const k = document.createElement('span');
+        k.className = 'shop-key';
+        k.textContent = l;
+        lostEl.append(k);
+      });
+      row.append(labelEl, lostEl);
+      summaryListEl.append(row);
+    }
     if (!summaryListEl.childElementCount) {
       const row = document.createElement('div');
       row.className = 'summary-row';
@@ -4041,7 +4343,7 @@
     }
 
     const stopRecap = playRecap({
-      rows: rowCount, failed: failedOrdersThisDay > 0, net, times, total: coinTotal,
+      rows: rowCount, duds: (failedOrdersThisDay ? 1 : 0) + (keysLostThisDay.length ? 1 : 0), net, times, total: coinTotal,
       walletBefore: walletBefore === undefined ? walletCoins : walletBefore, wallet: walletCoins,
     });
     if (walletBefore === undefined) stopRecap();
@@ -4139,6 +4441,11 @@
       weekDaysEl.append(icon);
     }
 
+    const star = document.createElement('div');
+    star.className = 'week-day-star';
+    star.append(icon('star'));
+    iconEls[WEEK_LENGTH].append(star);
+
     weekOverlayEl.classList.add('visible');
 
     const timeouts = [];
@@ -4154,7 +4461,7 @@
     }
     timeouts.push(setTimeout(() => {
       iconEls[dayInWeek].classList.add('flicker');
-      sfx('dayNext');
+      sfx(isBonusDay(n) ? 'bonusDay' : 'dayNext');
     }, justFinishedIdx ? 850 : 300));
     timeouts.push(setTimeout(() => {
       weekOverlayEl.classList.remove('visible');
@@ -4193,8 +4500,9 @@
     // the day's clock already ran out before the pause - don't restart
     // it, or it'll immediately fire again and re-trigger the end-of-day
     // check a second time; just let the pending last order play out
-    if (!dayEndPending) dayTimerInterval = setInterval(dayTick, 250);
-    if (isRushOrder && timeLeft > 0) timerInterval = setInterval(tick, 100);
+    if (!dayEndPending) startDayClock();
+    // (nor a rush clock whose order has already been answered)
+    if (isRushOrder && timeLeft > 0 && !locked) timerInterval = setInterval(tick, 100);
     resumeAllTimeouts();
     if (bgVideo) bgVideo.play().catch(() => {});
   }
@@ -4261,6 +4569,8 @@
     dayNumber = 1;
     dayIsDone = false;
     setUpKeys();
+    keysBought.vowel = 0;
+    keysBought.consonant = 0;
     clearProgress();
     isPaused = false;
     playPauseBtn.classList.remove('on');
@@ -4284,13 +4594,15 @@
   if (saved) {
     dayNumber = saved.dayNumber;
     walletCoins = saved.walletCoins;
-    setUpKeys(saved.fixedKeys);
+    setUpKeys(saved.brokenKeys);
+    Object.assign(keysBought, saved.bought);
     weekLongestWord = saved.bestWord;
     weekLongestWordLen = saved.bestWord.length;
     updateWeekRecordDisplay();
     if (saved.results) {
       servedWordsThisDay = saved.results.words;
       failedOrdersThisDay = saved.results.failed;
+      keysLostThisDay = saved.results.lost;
       dayIsDone = true;
       gamePhase = 'summary';
       showSummary();
