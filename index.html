@@ -563,7 +563,27 @@
   }
   .key.wide { width: calc(var(--key) * 1.5); }
   .key-label { display: block; }
-  .keycap { --s: var(--kp); }
+  .keycap, .rgb-glow { --s: var(--kp); }
+  /* an RGB key. The light - a coloured rim plus the glow spilling out
+     around it - is a little canvas, one canvas pixel per keycap pixel (see
+     rgb in the script), sitting behind every key in its row so it never
+     spills over a neighbour. Only the white letter is left of the usual cap */
+  .kb-row, .rgb-cap { isolation: isolate; }
+  .key-label, .rgb-cap { position: relative; }
+  .rgb-cap { display: block; }
+  .rgb-glow {
+    position: absolute;
+    z-index: -1;
+    left: calc(var(--s) * -3);
+    top: calc(var(--s) * -3);
+    width: calc(var(--s) * 21);
+    height: calc(var(--s) * 22);
+    image-rendering: pixelated;
+    pointer-events: none;
+  }
+  .keycap .glyph, .rgb .keycap .up { display: none; }
+  .rgb .keycap .glyph { display: inline; }
+  .pressed.rgb .keycap .glyph, .key.missing .keycap .glyph, .key.missing .rgb-glow { display: none; }
   .keycap .down, .pressed .keycap .up { display: none; }
   .pressed .keycap .down { display: inline; }
   .key-face {
@@ -579,7 +599,7 @@
   /* a key you haven't bought back yet: the same cap with every other
      pixel missing */
   .key.missing { cursor: default; }
-  .key.missing .up { display: none; }
+  .key.missing .keycap .up { display: none; }
   .key.missing .broken { display: inline; }
   .keycap .broken { display: none; }
   /* a key breaking off: it jolts, pops up off its base and tumbles away
@@ -925,7 +945,19 @@
     line-height: 1;
   }
   .shop-card:active:not([aria-disabled="true"]) { transform: translateY(calc(var(--u) * 2)); }
-  .shop-card .keycap { --s: var(--card-key, calc(var(--u) * 1.5)); }
+  .shop-card .keycap, .shop-card .rgb-glow { --s: var(--card-key, calc(var(--u) * 1.5)); }
+  /* the RGB card is one long counter-top under the other two */
+  .shop-card.wide {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    justify-content: center;
+    gap: calc(var(--u) * 7);
+    padding: calc(var(--u) * 3) var(--u) calc(var(--u) * 2);
+  }
+  .shop-card.wide .shop-card-text { display: flex; flex-direction: column; gap: calc(var(--u) * 4); align-items: flex-start; white-space: nowrap; }
+  .rgb-r { color: #ff3b4e; }
+  .rgb-g { color: #35f06b; }
+  .rgb-b { color: #4c8dff; }
   .shop-card-left { font-size: var(--fs); }
   .shop-card-price {
     display: flex;
@@ -974,6 +1006,13 @@
     box-shadow: inset 0 0 0 var(--u) #000;
     text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000;
   }
+  .shop-key.rgb { animation: rgb-chip 6s steps(1, end) calc(var(--i) * -0.23s) infinite; }
+  .shop-key.rgb.lit { animation: rgb-chip 6s steps(1, end) calc(var(--i) * -0.23s) infinite, hop 0.4s steps(1, end) 3; }
+  @keyframes rgb-chip {
+    0%, 100% { background: #ff2d55; } 8% { background: #ff6a1f; } 17% { background: #ffa800; } 25% { background: #ffe600; }
+    33% { background: #9dff2d; } 42% { background: #2dff6a; } 50% { background: #14f5c0; } 58% { background: #1fd0ff; }
+    67% { background: #4c8dff; } 75% { background: #8f6bff; } 83% { background: #c94dff; } 92% { background: #ff3dc8; }
+  }
   .shop-key.fixed { animation: key-fixed 0.9s steps(1, end); }
   @keyframes key-fixed {
     0%, 40%, 80% { background: #0a8a2e; color: #fff; transform: translateY(calc(var(--u) * -2)); }
@@ -1016,7 +1055,8 @@
   }
   .shop-reveal.visible .reveal-title { animation: pop-in 0.3s steps(1, end) 0.55s both; }
   .shop-reveal-card { position: relative; }
-  .shop-reveal-card .keycap { --s: calc(var(--u) * 6); animation: mug-bob 1.2s steps(1, end) 0.7s infinite; }
+  .shop-reveal.in-rgb { gap: calc(var(--u) * 26); } /* room for its glow */
+  .shop-reveal-card .keycap, .shop-reveal-card .rgb-glow { --s: calc(var(--u) * 6); animation: mug-bob 1.2s steps(1, end) 0.7s infinite; }
   .shop-reveal.visible .shop-reveal-card { animation: reveal-in 0.6s steps(1, end) both; }
   @keyframes reveal-in {
     0%   { transform: translateY(calc(var(--u) * 24)); }
@@ -1148,6 +1188,9 @@
   }
 
   /* ---- phone on its side: ticket and word share the top half ---- */
+  @media (max-height: 600px) {
+    .shop-panel { gap: calc(var(--u) * 4); padding-bottom: calc(var(--u) * 3); }
+  }
   @media (orientation: landscape) and (max-height: 480px) {
     body {
       display: grid;
@@ -1166,11 +1209,15 @@
     .bonus-card .mascot { display: none; }
     .summary-overlay .scene-day { margin-top: calc(var(--u) * 3); }
     /* the stall turns side-on too: shopkeeper and keys on the left, the
-       two things for sale on the right */
-    .shop-stall { max-width: calc(var(--u) * 310); }
+       things for sale in a row on the right */
+    .shop-stall { max-width: calc(var(--u) * 340); }
+    .shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .shop-card.wide { grid-column: auto; flex-direction: column; gap: calc(var(--u) * 4); padding: calc(var(--u) * 3) 0 var(--u); }
+    .shop-card.wide .shop-card-text { align-items: center; }
+    .in-rgb .keycap, .in-rgb .rgb-glow { --s: calc(var(--u) * 4); }
     .shop-panel {
       display: grid;
-      grid-template: "head cards" auto "say cards" auto "keys cards" auto "go go" auto / minmax(0, 1fr) minmax(0, 1fr);
+      grid-template: "head cards" auto "say cards" auto "keys cards" auto "go go" auto / minmax(0, 1fr) minmax(0, 1.55fr);
       justify-items: center;
       align-items: center;
       max-width: none;
@@ -1579,7 +1626,7 @@
   <div class="shop-reveal" id="shopReveal" aria-hidden="true">
     <canvas class="reveal-rays" id="revealRays"></canvas>
     <div class="shop-reveal-card" id="shopRevealCard"></div>
-    <div class="reveal-title">NEW KEY!</div>
+    <div class="reveal-title" id="revealTitle">NEW KEY!</div>
   </div>
 </div>
 
@@ -1772,9 +1819,111 @@
     const faint = pixelGroup(glyph, '', 5, 3);
     faint.setAttribute('opacity', '0.5');
     brokenGroup.append(faint);
-    svg.append(pixelGroup(join(up), 'up'), pixelGroup(join(down), 'down'), brokenGroup);
+    svg.append(pixelGroup(join(up), 'up'), pixelGroup(join(down), 'down'), brokenGroup, pixelGroup(glyph, 'glyph', 5, 3));
     return svg;
   }
+
+  // ====================================================================
+  // RGB KEYS
+  // a rainbow that slowly turns around the key and breathes brighter and
+  // dimmer. Every lit key has its own tiny canvas (a couple of hundred
+  // pixels), and one shared slow timer repaints whichever are on screen.
+  // ====================================================================
+  const rgb = (() => {
+    const EDGE = 3, W = 15 + EDGE * 2, H = 16 + EDGE * 2; // the cap, plus room for its glow
+    const TURN_MS = 6000, BREATH_MS = 4200;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+    // hand-picked neon stops (an even hue wheel goes muddy in the blues),
+    // blended into 48 steps
+    const stops = [[255, 45, 85], [255, 138, 0], [255, 230, 0], [45, 255, 106], [20, 225, 255], [76, 130, 255], [180, 77, 255], [255, 61, 200]];
+    const rainbow = Array.from({ length: 48 }, (_, i) => {
+      const at = (i / 48) * stops.length, a = stops[Math.floor(at)], b = stops[(Math.floor(at) + 1) % stops.length];
+      return a.map((v, c) => Math.round(v + (b[c] - v) * (at % 1)));
+    });
+    const colour = (turns) => rainbow[Math.floor((((turns % 1) + 1) % 1) * 48)];
+
+    // worked out once for a key that's up and one that's pressed: which
+    // pixels light up, where around the key they are, and how strongly
+    function layout(pressed) {
+      const shell = artRows('keycap');
+      const at = (x, y) => (pressed && y < 13 ? (shell[y - 2] || '')[x] : (shell[y] || '')[x]) || '.';
+      const solid = [];
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 15; x++) if (at(x, y) !== '.') solid.push([x, y]);
+      const dots = [];
+      for (let y = -EDGE; y < 16 + EDGE; y++) {
+        for (let x = -EDGE; x < 15 + EDGE; x++) {
+          const turn = Math.atan2(y - 7.5, x - 7) / (Math.PI * 2);
+          const i = ((y + EDGE) * W + x + EDGE) * 4;
+          const c = at(x, y);
+          if (c === '#') dots.push({ i, turn, cap: y > 10 ? 0.74 : 1 }); // the front face sits in a little shade
+          else if (c === 'o') dots.push({ i, inside: true });
+          else {
+            const far = Math.min(...solid.map(([sx, sy]) => Math.hypot(sx - x, sy - y)));
+            if (far < 3.2) dots.push({ i, turn, glow: far < 1.2 ? 0.62 : far < 2.3 ? 0.34 : 0.14 });
+          }
+        }
+      }
+      return dots;
+    }
+    const UP = layout(false), DOWN = layout(true);
+
+    const lights = new Set();
+    let timer = null;
+    function paint(light, now) {
+      const { g, img, keyEl, offset } = light;
+      const pressed = !!keyEl && keyEl.classList.contains('pressed');
+      const turned = now / TURN_MS + offset;
+      // pressing a lit key flares it to full brightness
+      const breath = pressed ? 1 : 0.5 + 0.5 * Math.sin((now / BREATH_MS + offset) * Math.PI * 2);
+      const px = img.data;
+      px.fill(0);
+      (pressed ? DOWN : UP).forEach(({ i, turn, cap, glow, inside }) => {
+        if (inside) { px[i + 3] = 255; return; }
+        const [r, gr, b] = colour(turn - turned);
+        const k = cap ? cap * (0.66 + 0.34 * breath) : 1;
+        px[i] = r * k; px[i + 1] = gr * k; px[i + 2] = b * k;
+        px[i + 3] = cap ? 255 : 255 * glow * (0.3 + 0.7 * breath);
+      });
+      g.putImageData(img, 0, 0);
+    }
+    function tick() {
+      if (document.hidden) return;
+      const now = performance.now();
+      lights.forEach(light => {
+        if (!light.canvas.isConnected) { lights.delete(light); return; }
+        // the keyboard's own lights rest while the game screen is hidden
+        if (light.keyEl && gameContentEl.classList.contains('hidden')) return;
+        paint(light, now);
+      });
+      if (!lights.size) { clearInterval(timer); timer = null; }
+    }
+    // puts a light behind `holder`. keyEl: the real keyboard key it's on, if
+    // it's on one
+    function light(holder, letter, keyEl) {
+      const canvas = document.createElement('canvas');
+      canvas.className = 'rgb-glow';
+      canvas.width = W;
+      canvas.height = H;
+      const g = canvas.getContext('2d');
+      const it = { canvas, g, img: g.createImageData(W, H), keyEl, offset: (letter.charCodeAt(0) - 97) * 0.137 };
+      holder.prepend(canvas);
+      if (keyEl) keyEl._light = it;
+      lights.add(it);
+      paint(it, performance.now());
+      if (!timer && !still.matches) timer = setInterval(tick, 90);
+    }
+    // a lit keycap to show off anywhere outside the keyboard
+    function cap(letter) {
+      const el = document.createElement('span');
+      el.className = 'rgb-cap rgb';
+      el.append(keycap(letter));
+      light(el, letter);
+      return el;
+    }
+    // repaints one key right now, so a press never lags behind the finger
+    function touch(keyEl) { if (keyEl._light) paint(keyEl._light, performance.now()); }
+    return { light, cap, touch, colour };
+  })();
 
   // the shop's mug. mood: happy | joy | sleep | sad | shock
   function setMood(el, mood) {
@@ -1840,12 +1989,17 @@
     set('--ms', snap(roomy ? 6 : h < 600 ? 3 : 4));
 
     // ten keys always span the screen exactly, whatever its width
-    const key = Math.floor(Math.min(w / 10, roomy ? 66 : 54) * dpr) / dpr;
-    const keyH = Math.floor((sideways ? Math.min(44, Math.max(34, h * 0.125))
-      : Math.min(roomy ? 70 : 62, Math.max(44, h * 0.088))) * dpr) / dpr;
-    set('--key', key);
-    set('--key-h', keyH);
-    set('--kp', Math.max(1, Math.floor(Math.min((key - 1) / 15, (keyH - 2) / 16) * dpr)) / dpr);
+    let keyPx = Math.floor(Math.min(w / 10, roomy ? 66 : 54) * dpr);
+    let keyHPx = Math.floor((sideways ? Math.min(44, Math.max(34, h * 0.125))
+      : Math.min(roomy ? 70 : 62, Math.max(44, h * 0.088))) * dpr);
+    const capPx = Math.max(1, Math.floor(Math.min((keyPx - dpr) / 15, (keyHPx - 2 * dpr) / 16)));
+    // (an even gap either side, so each cap sits on whole device pixels and
+    // an RGB key's light can't drift half a pixel from its letter)
+    if ((keyPx - capPx * 15) % 2) keyPx--;
+    if ((keyHPx - capPx * 16) % 2) keyHPx--;
+    set('--key', keyPx / dpr);
+    set('--key-h', keyHPx / dpr);
+    set('--kp', capPx / dpr);
     fx.resize();
   }
 
@@ -2289,6 +2443,13 @@
       SOUNDS.fixed();
       [91, 96, 100, 103, 108].forEach((n, i) => bell(n, 0.62 + i * 0.09, 0.034, 0.7));
     },
+    // lights on: a click, a warm hum swelling up, and a run of bells
+    rgbKey() {
+      hiss({ d: 0.02, v: 0.12, high: 1800 });
+      note({ wave: 'sawtooth', n: 48, to: 60, d: 0.9, a: 0.35, v: 0.05, wob: [6, 0.012], low: 900 });
+      tune([72, 76, 79, 83, 84, 88, 91, 95], 0.06, { t: 0.12, each: { wave: 'triangle', v: 0.17 } });
+      [84, 88, 91, 96, 100, 103].forEach((n, i) => bell(n, 0.6 + i * 0.1, 0.045, 0.8));
+    },
     // a key snapping off and falling away: crack, slide whistle, clonk
     keyLost() {
       hiss({ d: 0.03, v: 0.13, high: 1600 });
@@ -2391,7 +2552,7 @@
   }
 
   // --- saved progress ---
-  // the day, coins, broken keys, this week's best word, and - once a day is
+  // the day, coins, broken and RGB keys, this week's best word, and - once a day is
   // over - that day's results. Only ever written at three moments: a day
   // ending, a key being bought, and moving on to the next day. Nothing is
   // written DURING a day, which is what makes closing the game half way
@@ -2434,6 +2595,7 @@
         bought[key] = Number.isInteger(n) && n >= 0 ? n
           : MISSING_LETTERS_START.filter(l => letters.has(l) && !brokenKeys.includes(l)).length;
       });
+      const rgbSaved = Array.isArray(data.rgbKeys) ? [...new Set(data.rgbKeys.filter(isLetter))] : [];
       const isWord = (w) => typeof w === 'string' && /^[a-z]{1,20}$/.test(w);
       const bestWord = isWord(data.bestWord) ? data.bestWord : "";
       // only there if the day was finished but not yet moved on from
@@ -2450,7 +2612,7 @@
             bonus: o.bonus ? LONG_WORD_BONUS : 0, beeBonus: o.beeBonus ? SUPER_BEE_BONUS : 0,
           })),
         } : null;
-      return { dayNumber: Math.floor(d), walletCoins: Math.floor(c), brokenKeys, bought, bestWord, results };
+      return { dayNumber: Math.floor(d), walletCoins: Math.floor(c), brokenKeys, bought, rgbKeys: rgbSaved, bestWord, results };
     } catch (e) {
       // corrupted JSON, storage disabled (private browsing in some
       // browsers), quota exceeded, etc. - fail safe, start fresh
@@ -2461,7 +2623,8 @@
   function saveProgress() {
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({
-        v: 1, dayNumber, walletCoins, brokenKeys: [...missingLetters], bought: keysBought, bestWord: weekLongestWord,
+        v: 1, dayNumber, walletCoins, brokenKeys: [...missingLetters], bought: keysBought,
+        rgbKeys: [...rgbKeys], bestWord: weekLongestWord,
         results: dayIsDone ? { words: servedWordsThisDay, failed: failedOrdersThisDay, lost: keysLostThisDay } : null,
         savedAt: Date.now()
       }));
@@ -2553,8 +2716,12 @@
   function flashKey(keyEl) {
     if (!keyEl) return;
     keyEl.classList.add('pressed');
+    rgb.touch(keyEl);
     clearTimeout(keyEl._pressTimeout);
-    keyEl._pressTimeout = setTimeout(() => keyEl.classList.remove('pressed'), PRESS_HOLD_MS);
+    keyEl._pressTimeout = setTimeout(() => {
+      keyEl.classList.remove('pressed');
+      rgb.touch(keyEl);
+    }, PRESS_HOLD_MS);
   }
 
   // a tiny buzz on phones that have one. Takes a pattern for the bigger
@@ -2720,21 +2887,45 @@
   // counts purchases, not working keys - so losing a key never brings the
   // price back down
   const keysBought = { vowel: 0, consonant: 0 };
-  function shopPrice(cat) {
-    return cat.prices[Math.min(keysBought[cat.key], cat.prices.length - 1)];
+  // keys lit up in RGB. Purely for show, one random working key at a time.
+  // A lit key that breaks on a bonus day goes dark, but it remembers: its
+  // lights come back on when it's fixed
+  const RGB_ITEM = { key: "rgb", label: "RGB KEY", prices: [250, 400, 600, 900, 1300, 1800, 2400, 3000] };
+  const rgbKeys = new Set();
+  function shopPrice(item) {
+    const bought = item === RGB_ITEM ? rgbKeys.size : keysBought[item.key];
+    return item.prices[Math.min(bought, item.prices.length - 1)];
+  }
+  function setUpRgb(letters = []) {
+    rgbKeys.clear();
+    Object.values(keyElsByLetter).forEach(keyEl => {
+      keyEl.classList.remove('rgb');
+      if (keyEl._light) keyEl._light.canvas.remove();
+      keyEl._light = null;
+    });
+    letters.forEach(lightUpKey);
+  }
+  function lightUpKey(letter) {
+    const keyEl = keyElsByLetter[letter];
+    rgbKeys.add(letter);
+    keyEl.classList.add('rgb');
+    rgb.light(keyEl.querySelector('.key-label'), letter, keyEl);
   }
 
   // the big reveal right after a purchase: everything else fades to black
   // and the key drops in, huge, with sunbeams turning behind it. Goes away
   // by itself, or sooner with a tap; onDone runs once it has.
   const revealRaysEl = document.getElementById('revealRays');
+  const revealTitleEl = document.getElementById('revealTitle');
   let revealTimers = [];
   let revealRaysTimer = null;
-  function showShopReveal(letter, onDone) {
+  function showShopReveal(letter, isRgb, onDone) {
     shopRevealCardEl.textContent = '';
-    shopRevealCardEl.append(keycap(letter));
+    shopRevealCardEl.append(isRgb ? rgb.cap(letter) : keycap(letter));
+    revealTitleEl.textContent = isRgb ? 'RGB KEY!' : 'NEW KEY!';
+    shopRevealEl.classList.toggle('in-rgb', isRgb);
     shopRevealEl.classList.add('visible');
-    startRevealRays();
+    startRevealRays(isRgb);
     // the key lands, then throws off sparkles twice
     const pop = (n) => fx.burst(shopRevealCardEl, ['star', 'spark', 'heart'], n, { spread: 5, lift: 5.5, life: 24 });
     let closed = false;
@@ -2758,7 +2949,7 @@
   }
   // sunbeams as scattered dots, thinning out towards the edges - drawn one
   // canvas pixel per art pixel, and turned a small step at a time
-  function startRevealRays() {
+  function startRevealRays(inColour) {
     clearInterval(revealRaysTimer);
     const W = Math.ceil(window.innerWidth / U), H = Math.ceil(window.innerHeight / U);
     revealRaysEl.width = W;
@@ -2770,7 +2961,7 @@
     const ink = new Uint32Array(img.data.buffer);
     // centred on where the key comes to rest
     const cx = W / 2, cy = (shopRevealCardEl.offsetTop + shopRevealCardEl.offsetHeight / 2) / U;
-    const hole = shopRevealCardEl.offsetHeight / U / 2 + 12; // a dark halo, so nothing crowds the key
+    const hole = shopRevealCardEl.offsetHeight / U / 2 + (inColour ? 26 : 12); // a dark halo, so nothing crowds the key
     const reach = Math.hypot(W, H) / 2;
     const BEAMS = 12, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
     // worked out once: which dots could ever be lit, and at what angle
@@ -2786,8 +2977,15 @@
     let turn = 0;
     const draw = () => {
       ink.fill(0);
+      // white beams for a fixed key, a colour each for an RGB one
+      const beams = Array.from({ length: BEAMS }, (_, b) => {
+        if (!inColour) return 0xffffffff;
+        const [r, gr, bl] = rgb.colour(b / BEAMS);
+        return (0xff000000 | (bl << 16) | (gr << 8) | r) >>> 0;
+      });
       for (let i = 0; i < dots.length; i += 2) {
-        if (((dots[i + 1] + turn) * BEAMS) % 1 < 0.5) ink[dots[i]] = 0xffffffff;
+        const at = (dots[i + 1] + turn) * BEAMS;
+        if (at % 1 < 0.5) ink[dots[i]] = beams[Math.floor(at) % BEAMS];
       }
       g.putImageData(img, 0, 0);
       turn += 0.004;
@@ -2811,82 +3009,114 @@
   let shopOpenedAt = 0;
   function stopShopFlick() { clearInterval(shopFlick); shopFlick = null; }
 
-  function renderShop(justFixed) {
+  function renderShop(justFixed, justLit) {
     stopShopFlick();
     shopBalanceEl.textContent = walletCoins;
     shopGridEl.textContent = '';
     const flickers = [];
 
-    SHOP_CATEGORIES.forEach(cat => {
-      const broken = [...missingLetters].filter(l => cat.letters.has(l));
-      const maxed = broken.length === 0;
-      const price = shopPrice(cat);
-      const affordable = !maxed && walletCoins >= price;
+    [...SHOP_CATEGORIES, RGB_ITEM].forEach(item => {
+      const isRgb = item === RGB_ITEM;
+      // the keys this might turn out to be: a broken one of its kind, or for
+      // RGB any working key that's still plain white
+      const pool = isRgb
+        ? alphabet.filter(l => !missingLetters.has(l) && !rgbKeys.has(l))
+        : [...missingLetters].filter(l => item.letters.has(l));
+      const maxed = isRgb ? rgbKeys.size === alphabet.length : pool.length === 0;
+      const stuck = !maxed && pool.length === 0; // every working key is lit; the rest are broken
+      const price = shopPrice(item);
+      const affordable = !maxed && !stuck && walletCoins >= price;
 
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = 'shop-card';
+      card.className = isRgb ? 'shop-card wide' : 'shop-card';
       card.classList.toggle('unaffordable', !maxed && !affordable);
       card.classList.toggle('maxed', maxed);
       card.setAttribute('aria-disabled', String(!affordable));
 
       const slot = document.createElement('span');
-      const show = (letter) => { slot.textContent = ''; slot.append(keycap(letter)); };
-      show(maxed ? [...cat.letters][0] : broken[0]);
-      if (broken.length > 1) flickers.push({ broken, show });
+      const show = (letter) => { slot.textContent = ''; slot.append(isRgb ? rgb.cap(letter) : keycap(letter)); };
+      show(pool[0] || (isRgb ? [...rgbKeys][0] : [...item.letters][0]));
+      if (pool.length > 1) flickers.push({ pool, show });
 
       const label = document.createElement('span');
-      label.textContent = cat.label;
+      if (isRgb) {
+        ['r', 'g', 'b'].forEach(c => {
+          const ch = document.createElement('span');
+          ch.className = 'rgb-' + c;
+          ch.textContent = c;
+          label.append(ch);
+        });
+        label.append(' KEY');
+      } else {
+        label.textContent = item.label;
+      }
       const left = document.createElement('span');
       left.className = 'shop-card-left';
-      left.textContent = maxed ? 'ALL FIXED' : `${broken.length} BROKEN`;
+      left.textContent = isRgb ? (maxed ? 'ALL LIT UP' : `${rgbKeys.size}/26 LIT`)
+        : maxed ? 'ALL FIXED' : `${pool.length} BROKEN`;
       const tag = document.createElement('span');
       tag.className = 'shop-card-price';
       if (maxed) tag.append(icon('check'));
       else tag.append(coin(), String(price));
-      card.append(slot, label, left, tag);
+      if (isRgb) {
+        const text = document.createElement('span');
+        text.className = 'shop-card-text';
+        text.append(label, left);
+        card.append(slot, text, tag);
+      } else {
+        card.append(slot, label, left, tag);
+      }
 
+      const refuse = (why) => {
+        sfx('nope');
+        hapticTap([20, 40, 20]);
+        replay(card, 'rattle', 340);
+        shopSay(why, 'sad');
+      };
       // a click, not a press: on a small phone this panel can scroll, and
       // putting a finger down to scroll it should never spend your coins
       card.addEventListener('click', () => {
         // the tail end of the tap that opened the shop can land on a card
         if (shopBusy || Date.now() - shopOpenedAt < 400) return;
         if (maxed) return;
-        const livePrice = shopPrice(cat);
+        if (stuck) { refuse('FIX A BROKEN KEY FIRST'); return; }
+        const livePrice = shopPrice(item);
         if (walletCoins < livePrice) {
-          sfx('nope');
-          hapticTap([20, 40, 20]);
-          replay(card, 'rattle', 340);
+          refuse(`NEED ${livePrice - walletCoins} MORE COINS`);
           replay(shopWalletEl, 'short', 700);
-          shopSay(`NEED ${livePrice - walletCoins} MORE COINS`, 'sad');
           return;
         }
         shopBusy = true;
         stopShopFlick();
         walletCoins -= livePrice;
-        keysBought[cat.key]++;
-        const letter = broken[Math.floor(Math.random() * broken.length)];
-        missingLetters.delete(letter);
-        const keyEl = keyElsByLetter[letter];
-        if (keyEl) keyEl.classList.remove('missing');
+        const letter = pool[Math.floor(Math.random() * pool.length)];
+        if (isRgb) {
+          lightUpKey(letter);
+        } else {
+          keysBought[item.key]++;
+          missingLetters.delete(letter);
+          keyElsByLetter[letter].classList.remove('missing');
+        }
         saveProgress();
 
         shopBalanceEl.textContent = walletCoins;
         card.classList.add('just-bought');
         hapticTap(15);
         sfx('till');
-        // spin through the broken keys, quicker then slower, and land
+        // spin through the possible keys, quicker then slower, and land
         const stops = [0, 60, 120, 180, 250, 330, 430, 550];
         stops.forEach((ms, i) => setTimeout(() => {
           const last = i === stops.length - 1;
-          show(last ? letter : broken[(broken.indexOf(letter) + i + 1) % broken.length]);
+          show(last ? letter : pool[(pool.indexOf(letter) + i + 1) % pool.length]);
           if (!last) { sfx('shuffle', i); return; }
-          sfx('newKey');
+          sfx(isRgb ? 'rgbKey' : 'newKey');
           hapticTap([12, 40, 24]);
-          showShopReveal(letter, () => {
-            const done = missingLetters.size === 0;
-            renderShop(letter);
-            shopSay(done ? 'EVERY KEY IS FIXED!' : `YOU FIXED THE "${letter}" KEY!`, 'joy', 'jump');
+          showShopReveal(letter, isRgb, () => {
+            renderShop(isRgb ? null : letter, isRgb ? letter : null);
+            const news = isRgb ? (rgbKeys.size === alphabet.length ? 'EVERY KEY IS GLOWING!' : `THE "${letter}" KEY IS GLOWING!`)
+              : missingLetters.size ? `YOU FIXED THE "${letter}" KEY!` : 'EVERY KEY IS FIXED!';
+            shopSay(news, 'joy', 'jump');
             shopBusy = false;
           });
         }, 200 + ms));
@@ -2899,7 +3129,7 @@
       let i = 0;
       shopFlick = setInterval(() => {
         i++;
-        flickers.forEach(f => f.show(f.broken[i % f.broken.length]));
+        flickers.forEach(f => f.show(f.pool[i % f.pool.length]));
       }, 480);
     }
 
@@ -2913,6 +3143,9 @@
         k.className = 'shop-key';
         k.classList.toggle('broken', missingLetters.has(l));
         k.classList.toggle('fixed', l === justFixed);
+        k.classList.toggle('rgb', rgbKeys.has(l) && !missingLetters.has(l));
+        k.classList.toggle('lit', l === justLit);
+        k.style.setProperty('--i', l.charCodeAt(0) - 97);
         k.textContent = l;
         row.append(k);
       });
@@ -4412,7 +4645,8 @@
       stopRecap();
       summaryOverlayEl.classList.remove('visible');
       renderShop();
-      shopSay(missingLetters.size ? 'FIX A RANDOM BROKEN KEY' : 'EVERY KEY IS FIXED!', missingLetters.size ? 'happy' : 'joy');
+      if (missingLetters.size) shopSay('FIX A RANDOM BROKEN KEY', 'happy');
+      else shopSay(rgbKeys.size < alphabet.length ? 'LIGHT UP A RANDOM KEY' : 'EVERY KEY IS GLOWING!', 'joy');
       shopOpenedAt = Date.now();
       shopOverlayEl.classList.add('visible');
     }
@@ -4599,6 +4833,7 @@
     setUpKeys();
     keysBought.vowel = 0;
     keysBought.consonant = 0;
+    setUpRgb();
     clearProgress();
     isPaused = false;
     playPauseBtn.classList.remove('on');
@@ -4624,6 +4859,7 @@
     walletCoins = saved.walletCoins;
     setUpKeys(saved.brokenKeys);
     Object.assign(keysBought, saved.bought);
+    setUpRgb(saved.rgbKeys);
     weekLongestWord = saved.bestWord;
     weekLongestWordLen = saved.bestWord.length;
     updateWeekRecordDisplay();
