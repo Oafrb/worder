@@ -2827,11 +2827,11 @@
     };
   }
   // day 5 of every week (5, 10, 15, ...) is the bonus day: exactly four
-  // customers instead of a clock, every one of them a rush order asking
-  // for a harder word, and every one you fail breaks a key off the board
+  // customers instead of a clock, every one of them a rush order, and
+  // every one you fail breaks a key off the board
   const BONUS_CUSTOMERS = 4;
   const RUSH_MS = 10000;
-  const BONUS_RUSH_MS = 15000; // there's more to read and a longer word to find
+  const BONUS_RUSH_MS = 15000; // more to read than on a normal rush order
   function isBonusDay(n) {
     return weekInfo(n).dayInWeek === WEEK_LENGTH;
   }
@@ -3729,18 +3729,24 @@
     startLetter = pickStartLetter(activeModifiers, forbiddenLetters);
   }
 
-  // a bonus-day order: always a letter, an allergy to a letter you really
-  // could have used, and a proper long word. It gets harder from the first
-  // customer to the fourth, and again as the weeks go by - a second wanted
-  // letter reaches the last customer in week 2, the last two in week 3...
+  // a bonus-day order: always a letter, plus an allergy to a letter you
+  // really could have used. The rush clock and the risk of losing a key are
+  // the hard part, so the words themselves stay short: the first two
+  // customers don't mind the length at all, the last two want 4 letters,
+  // and it's never more than 5 however late in the game it is
   function rollBonusOrder(customer, easing) {
     const { weekNum } = weekInfo(dayNumber);
     const pool = "aeioustrnlmdcpgbhfy".split("").filter(l => !missingLetters.has(l));
     const weight = l => Math.pow(0.45, letterUsedCountToday[l] || 0);
-    const wanted = customer > BONUS_CUSTOMERS + 1 - weekNum && !easing ? 2 : 1;
+    // a second wanted letter: the last customer from week 3, the last two
+    // from week 5
+    const pickyCustomers = weekNum >= 5 ? 2 : weekNum >= 3 ? 1 : 0;
+    const wanted = customer > BONUS_CUSTOMERS - pickyCustomers && !easing ? 2 : 1;
     requiredLetters = weightedPickWithoutReplacement(pool, weight, wanted);
     forbiddenLetters = weightedPickWithoutReplacement(pool.filter(l => !requiredLetters.includes(l)), () => 1, 1);
-    minWordLength = Math.max(3, 5 + (customer > 2 ? 1 : 0) + (weekNum > 1 ? 1 : 0) - easing);
+    const lengths = weekNum >= 3 ? [4, 4, 5, 5] : [0, 0, 4, 4];
+    const atLeast = lengths[customer - 1] - easing;
+    minWordLength = atLeast >= 3 ? atLeast : null; // "at least 2" isn't worth saying
     doubleLetter = null;
     startLetter = null;
   }
